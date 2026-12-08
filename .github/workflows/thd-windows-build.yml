@@ -1,0 +1,89 @@
+name: THD Windows Release Build
+
+on:
+  push:
+    branches:
+      - feature/thd-integration
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thd-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Windows Release (${{ matrix.toolchain }})
+    runs-on: windows-2022
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - toolchain: ClangCL
+            compiler_c: clang-cl
+            compiler_cxx: clang-cl
+
+    steps:
+      - name: Checkout source and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Configure Visual Studio environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure CMake (Release)
+        shell: pwsh
+        run: |
+          $args = @(
+            "-S", ".",
+            "-B", "build",
+            "-G", "Ninja",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DENABLE_DISCORD_RPC=OFF",
+            "-DENABLE_UPDATER=OFF"
+          )
+          if ("${{ matrix.compiler_c }}" -ne "") {
+            $args += "-DCMAKE_C_COMPILER=${{ matrix.compiler_c }}"
+            $args += "-DCMAKE_CXX_COMPILER=${{ matrix.compiler_cxx }}"
+          }
+          cmake @args
+
+      - name: Build shadps4 (Release)
+        run: cmake --build build --target shadps4 --parallel
+
+      - name: Stage executable and runtime DLLs
+        shell: pwsh
+        run: |
+          $stage = Join-Path $PWD "package"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+
+          $exe = Join-Path $PWD "build/shadps4.exe"
+          if (-not (Test-Path $exe)) {
+            throw "Expected executable not found: $exe"
+          }
+          Copy-Item $exe $stage
+
+          Get-ChildItem -Path build -Filter *.dll -Recurse |
+            ForEach-Object {
+              Copy-Item $_.FullName (Join-Path $stage $_.Name) -Force
+            }
+
+          Get-ChildItem $stage | Select-Object Name, Length
+
+      - name: Upload Windows Release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadps4-thd-windows-${{ matrix.toolchain }}-Release
+          path: package/*
+          if-no-files-found: error
+          retention-days: 14

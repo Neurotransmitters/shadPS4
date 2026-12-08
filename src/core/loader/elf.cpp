@@ -5,6 +5,7 @@
 #include "common/assert.h"
 #include "common/logging/log.h"
 #include "core/file_sys/backends/host_fs.h"
+#include "core/libraries/np/thd/thd.h"
 #include "core/loader/elf.h"
 
 namespace Core::Loader {
@@ -498,6 +499,14 @@ std::string Elf::ElfPHeaderStr(u16 no) {
 void Elf::LoadSegment(u64 virtual_addr, u64 file_offset, u64 size) {
     if (!TryLoadSegment(virtual_addr, file_offset, size)) {
         UNREACHABLE();
+    }
+    if (BbThd::Enabled()) {
+        // Bloodborne 1.09 is mapped at 0x400000. SetImage validates the identifying code
+        // through the guarded guest-memory reader, so earlier segment notifications are safe.
+        constexpr u64 kBloodborneImageBase = 0x400000;
+        constexpr u64 kBloodborneImageSpan = 0x593b128 - kBloodborneImageBase;
+        BbThd::SetImage(reinterpret_cast<std::uint8_t*>(kBloodborneImageBase),
+                        kBloodborneImageSpan);
     }
 }
 

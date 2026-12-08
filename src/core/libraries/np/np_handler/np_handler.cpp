@@ -16,6 +16,7 @@
 #include "core/libraries/np/np_manager.h"
 #include "core/libraries/np/np_matching2/np_matching2_internal.h"
 #include "core/libraries/np/np_matching2/np_matching2_mm.h"
+#include "core/libraries/np/thd/thd.h"
 #include "core/user_settings.h"
 #include "imgui/shadnet_notifications_layer.h"
 #include "shadnet.pb.h"
@@ -131,6 +132,11 @@ void NpHandler::StartWorker() {
 void NpHandler::Initialize() {
     if (m_initialized.exchange(true)) {
         LOG_WARNING(NpHandler, "Initialize called more than once");
+        return;
+    }
+
+    if (BbThd::Enabled()) {
+        BbThd::Initialize();
         return;
     }
 

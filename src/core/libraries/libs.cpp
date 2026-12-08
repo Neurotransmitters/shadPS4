@@ -67,6 +67,7 @@
 #include "core/libraries/np/np_utility/np_utility.h"
 #include "core/libraries/np/np_web_api/np_web_api.h"
 #include "core/libraries/np/np_web_api2/np_web_api2.h"
+#include "core/libraries/np/thd/thd.h"
 #include "core/libraries/pad/pad.h"
 #include "core/libraries/playgo/playgo.h"
 #include "core/libraries/playgo/playgo_dialog.h"
@@ -271,6 +272,11 @@ const HleModuleDefinition* FindOrRegisterHleModule(HleModuleRegistry& hle_module
 void InitHLELibs(HleModuleRegistry& hle_modules) {
     Core::InitializeGuestClock();
     LOG_INFO(Lib_Kernel, "Initializing HLE libraries");
+
+    if (BbThd::Enabled()) {
+        LOG_INFO(Lib_Kernel, "Registering The Hunter's Dream NP/Matching2/Net backend");
+        BbThd::Register(sym);
+    }
 
     auto* game_info = Common::Singleton<Common::ElfInfo>::Instance();
     const auto& sys_module_path = EmulatorSettings.GetSysModulesDir();
