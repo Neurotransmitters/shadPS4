@@ -47,6 +47,7 @@
 #include "core/libraries/np/np_common.h"
 #include "core/libraries/np/np_entitlement_access.h"
 #include "core/libraries/np/np_manager.h"
+#include "core/libraries/np/thd/thd.h"
 #include "core/libraries/np/np_matching2/np_matching2.h"
 #include "core/libraries/np/np_partner.h"
 #include "core/libraries/np/np_party.h"
@@ -118,6 +119,11 @@ static void RegisterAudio3d(Core::Loader::SymbolsResolver* sym) {
 
 void InitHLELibs(Core::Loader::SymbolsResolver* sym) {
     LOG_INFO(Lib_Kernel, "Initializing HLE libraries");
+
+    if (BbThd::Enabled()) {
+        LOG_INFO(Lib_Kernel, "Registering The Hunter's Dream NP/Matching2/Net backend");
+        BbThd::Register(sym);
+    }
 
     auto* game_info = Common::Singleton<Common::ElfInfo>::Instance();
     const auto& sys_module_path = EmulatorSettings.GetSysModulesDir();

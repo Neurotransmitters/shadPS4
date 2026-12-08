@@ -31,6 +31,7 @@
 #include "core/libraries/kernel/process.h"
 #include "core/libraries/libs.h"
 #include "core/libraries/network/http.h"
+#include "core/libraries/np/thd/thd.h"
 #include "core/libraries/network/http_host_overrides.h"
 #include "http_error.h"
 
@@ -905,6 +906,10 @@ static s32 RunRealHttpRequest(const SendRequestPlan& plan_in, HttpResponse& out_
             }
         }
 #endif
+
+        if (BbThd::Enabled()) {
+            BbThd::AddGameHeaders(plan.headers);
+        }
 
         httplib::Headers headers;
         for (const auto& [k, v] : plan.headers) {

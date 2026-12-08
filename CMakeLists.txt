@@ -1397,6 +1397,11 @@ add_executable(shadps4
     ${VIDEO_CORE}
     ${EMULATOR}
     ${SHADNET}
+    src/core/libraries/np/thd/thd_session.cpp
+    src/core/libraries/np/thd/thd_np.cpp
+    src/core/libraries/np/thd/thd_matching2.cpp
+    src/core/libraries/np/thd/thd_net.cpp
+    src/core/libraries/np/thd/thd_runtime.cpp
     src/main.cpp
     src/emulator.cpp
     src/emulator.h
@@ -1412,6 +1417,7 @@ target_link_libraries(shadps4 PRIVATE Boost::headers GPUOpen::VulkanMemoryAlloca
 target_link_libraries(shadps4 PRIVATE stb::headers lfreist-hwinfo::hwinfo nlohmann_json::nlohmann_json miniz::miniz fdk-aac CLI11::CLI11 OpenAL::OpenAL Cpp_Httplib miniupnpc::miniupnpc)
 target_link_libraries(shadps4 PRIVATE Freetype::Freetype)
 target_link_libraries(shadps4 PRIVATE libprotobuf)
+target_compile_definitions(shadps4 PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT CPPHTTPLIB_ZLIB_SUPPORT)
 target_link_libraries(shadps4 PRIVATE ZArchive::zarchive)
 target_link_libraries(shadps4 PRIVATE zstd::libzstd)
 target_include_directories(shadps4 PRIVATE "${SHADNET_PROTO_OUT}")

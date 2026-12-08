@@ -13,6 +13,7 @@
 #include "core/libraries/net/net_upnp.h"
 #include "core/libraries/np/np_error.h"
 #include "core/libraries/np/np_handler/np_handler.h"
+#include "core/libraries/np/thd/thd.h"
 #include "core/libraries/np/np_manager.h"
 #include "core/libraries/np/np_matching2/np_matching2_internal.h"
 #include "core/libraries/np/np_matching2/np_matching2_mm.h"
@@ -131,6 +132,11 @@ void NpHandler::StartWorker() {
 void NpHandler::Initialize() {
     if (m_initialized.exchange(true)) {
         LOG_WARNING(NpHandler, "Initialize called more than once");
+        return;
+    }
+
+    if (BbThd::Enabled()) {
+        BbThd::Initialize();
         return;
     }
 
