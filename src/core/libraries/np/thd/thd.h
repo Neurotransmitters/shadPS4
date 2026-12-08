@@ -16,7 +16,7 @@
 namespace Libraries {
 class HleModuleRegistry;
 struct HleModuleDefinition;
-}
+} // namespace Libraries
 
 namespace BbThd {
 

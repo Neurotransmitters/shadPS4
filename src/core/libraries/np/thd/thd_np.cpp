@@ -494,40 +494,61 @@ void SignalingReset() {
 void RegisterNpSignaling(Libraries::HleModuleDefinition& module) {
     module.AddLibrary("libSceNpSignaling", 1, "libSceNpSignaling").Export<&sig_init>("3KOuC4RmZZU");
     module.AddLibrary("libSceNpSignaling", 1, "libSceNpSignaling").Export<&sig_term>("NPhw0UXaNrk");
-    module.AddLibrary("libSceNpSignaling", 1, "libSceNpSignaling").Export<&sig_create_ctx>("5yYjEdd4t8Y");
-    module.AddLibrary("libSceNpSignaling", 1, "libSceNpSignaling").Export<&sig_delete_ctx>("hx+LIg-1koI");
-    module.AddLibrary("libSceNpSignaling", 1, "libSceNpSignaling").Export<&sig_activate>("0UvTFeomAUM");
-    module.AddLibrary("libSceNpSignaling", 1, "libSceNpSignaling").Export<&sig_deactivate>("6UEembipgrM");
-    module.AddLibrary("libSceNpSignaling", 1, "libSceNpSignaling").Export<&sig_status>("bD-JizUb3JM");
+    module.AddLibrary("libSceNpSignaling", 1, "libSceNpSignaling")
+        .Export<&sig_create_ctx>("5yYjEdd4t8Y");
+    module.AddLibrary("libSceNpSignaling", 1, "libSceNpSignaling")
+        .Export<&sig_delete_ctx>("hx+LIg-1koI");
+    module.AddLibrary("libSceNpSignaling", 1, "libSceNpSignaling")
+        .Export<&sig_activate>("0UvTFeomAUM");
+    module.AddLibrary("libSceNpSignaling", 1, "libSceNpSignaling")
+        .Export<&sig_deactivate>("6UEembipgrM");
+    module.AddLibrary("libSceNpSignaling", 1, "libSceNpSignaling")
+        .Export<&sig_status>("bD-JizUb3JM");
 }
 
 void RegisterNpManager(Libraries::HleModuleDefinition& module) {
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_register_cb>("VfRSmPmj8Q8");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&np_register_cb>("VfRSmPmj8Q8");
     module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_ok>("mjjTXh+NHWY");
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_register_cb>("uFJpaKNBAj4");
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_register_cb>("GImICnh+boA");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&np_register_cb>("uFJpaKNBAj4");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&np_register_cb>("GImICnh+boA");
     module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_ok>("xViqJdDgKl0");
     module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_ok>("3Zl8BePTh9Y");
     module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_ok>("Ec63y59l9tw");
     module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_ok>("A2CQ3kgSopQ");
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_plus_notify>("Gaxrp3EWY-M");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&np_plus_notify>("Gaxrp3EWY-M");
     module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_get_state>("eQH7nWPcAgc");
     module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_online_id>("XDncXQIJUSk");
     module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_get_npid>("p-o74CnoNzY");
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_presence_status>("IPb1hd1wAGc");
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_create_request>("eiqMCt9UshI");
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_request_done>("S7QTn72PrDw");
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_request_done>("OzKvTvg3ZYU");
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_poll_async>("uqcPJLWL08M");
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_check_availability>("2rsFmlGWleQ");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&np_presence_status>("IPb1hd1wAGc");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&np_create_request>("eiqMCt9UshI");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&np_request_done>("S7QTn72PrDw");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&np_request_done>("OzKvTvg3ZYU");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&np_poll_async>("uqcPJLWL08M");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&np_check_availability>("2rsFmlGWleQ");
     module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_parental>("ilwLM4zOmu4");
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_check_plus>("r6MyYJkryz8");
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&lookup_title_ctx>("8533Q+LU7EQ");
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_request_done>("mtqDK9zkoIE");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&np_check_plus>("r6MyYJkryz8");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&lookup_title_ctx>("8533Q+LU7EQ");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&np_request_done>("mtqDK9zkoIE");
     module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&lookup_async>("JA4+sS39GMs");
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_request_done>("wLaxchvEEnk");
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_request_done>("eYz4v5Uek9U");
-    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_poll_async>("V4EVrruHuy8");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&np_request_done>("wLaxchvEEnk");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&np_request_done>("eYz4v5Uek9U");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager")
+        .Export<&np_poll_async>("V4EVrruHuy8");
     module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&lookup_npid>("T6tnM1Uti4g");
 }
 
@@ -546,7 +567,8 @@ void RegisterNpAuth(Libraries::HleModuleDefinition& module) {
 void RegisterNpScore(Libraries::HleModuleDefinition& module) {
     module.AddLibrary("libSceNpScore", 1, "libSceNpScore").Export<&score_title_ctx>("KnNA1TEgtBI");
     module.AddLibrary("libSceNpScore", 1, "libSceNpScore").Export<&np_request_done>("G0pE+RNCwfk");
-    module.AddLibrary("libSceNpScore", 1, "libSceNpScore").Export<&score_create_request>("gW8qyjYrUbk");
+    module.AddLibrary("libSceNpScore", 1, "libSceNpScore")
+        .Export<&score_create_request>("gW8qyjYrUbk");
     module.AddLibrary("libSceNpScore", 1, "libSceNpScore").Export<&np_request_done>("dK8-SgYf6r4");
     module.AddLibrary("libSceNpScore", 1, "libSceNpScore").Export<&np_request_done>("1i7kmKbX6hk");
     module.AddLibrary("libSceNpScore", 1, "libSceNpScore").Export<&score_set_pc_id>("bygbKdHmjn4");
@@ -562,22 +584,31 @@ void RegisterNpScore(Libraries::HleModuleDefinition& module) {
 
 void RegisterNpWebApi(Libraries::HleModuleDefinition& module) {
     module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&webapi_init>("G3AnLNdRBjE");
-    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&np_request_done>("asz3TtIqGF8");
-    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&webapi_create_ctx>("x1Y7yiYSk7c");
-    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&np_request_done>("XUjdsSTTZ3U");
-    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&webapi_create_filter>("y5Ta5JCzQHY");
+    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi")
+        .Export<&np_request_done>("asz3TtIqGF8");
+    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi")
+        .Export<&webapi_create_ctx>("x1Y7yiYSk7c");
+    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi")
+        .Export<&np_request_done>("XUjdsSTTZ3U");
+    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi")
+        .Export<&webapi_create_filter>("y5Ta5JCzQHY");
     module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&np_ok>("zE+R6Rcx3W0");
-    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&webapi_reg_push>("PfSTDCgNMgc");
+    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi")
+        .Export<&webapi_reg_push>("PfSTDCgNMgc");
     module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&np_ok>("qK4o2656W4w");
-    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&webapi_create_req>("rdgs5Z1MyFw");
-    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&webapi_delete_req>("noQgleu+KLE");
-    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&webapi_delete_req>("JzhYTP2fG18");
+    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi")
+        .Export<&webapi_create_req>("rdgs5Z1MyFw");
+    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi")
+        .Export<&webapi_delete_req>("noQgleu+KLE");
+    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi")
+        .Export<&webapi_delete_req>("JzhYTP2fG18");
     module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&webapi_send>("kVbL4hL3K7w");
     module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&webapi_status>("k210oKgP80Y");
     module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&webapi_read>("CQtPRSF6Ds8");
     module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&webapi_hdr_len>("743ZzEBzlV8");
     module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&webapi_hdr_val>("VwJ5L0Higg0");
-    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi").Export<&webapi_parse_npid>("or0e885BlXo");
+    module.AddLibrary("libSceNpWebApi", 1, "libSceNpWebApi")
+        .Export<&webapi_parse_npid>("or0e885BlXo");
 }
 
 } // namespace BbThd
