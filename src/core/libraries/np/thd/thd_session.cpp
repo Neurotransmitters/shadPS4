@@ -6,9 +6,9 @@
 // src/net/{http,account,session}.cpp and src/engine/summon_invite.cpp (566184a).
 #include "httplib.h"
 
+#include "core/libraries/libs.h"
 #include "thd.h"
 #include "thd_internal.h"
-#include "core/libraries/libs.h"
 
 #include <algorithm>
 #include <atomic>
