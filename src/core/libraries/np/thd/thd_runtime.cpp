@@ -10,7 +10,7 @@
 
 #include "core/libraries/error_codes.h"
 #include "core/libraries/kernel/threads.h"
-#include "core/memory/kernel.h"
+#include "core/kernel/kernel.h"
 
 namespace BbEngine {
 namespace {
