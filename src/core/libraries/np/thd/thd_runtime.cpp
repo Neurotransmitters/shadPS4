@@ -17,11 +17,11 @@ namespace {
 bool CheckGuestRange(const void* address, std::size_t size, std::uint32_t required) {
     if (!address || size == 0)
         return false;
-    const auto begin = reinterpret_cast<Core::VAddr>(address);
-    if (begin > std::numeric_limits<Core::VAddr>::max() - size)
+    const auto begin = reinterpret_cast<VAddr>(address);
+    if (begin > std::numeric_limits<VAddr>::max() - size)
         return false;
-    Core::VAddr map_begin{};
-    Core::VAddr map_end{};
+    VAddr map_begin{};
+    VAddr map_end{};
     u32 protection{};
     if (Core::Memory::Instance()->QueryProtection(begin, &map_begin, &map_end, &protection) !=
         ORBIS_OK)
