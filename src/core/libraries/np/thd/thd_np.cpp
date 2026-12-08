@@ -178,7 +178,7 @@ s32 PS4_SYSV_ABI np_get_state(int, int* state) {
     return 0;
 }
 s32 PS4_SYSV_ABI np_online_id(int, void* id) {
-    if (!id) return kNpErrInvalidArg;
+    if (!id || !SignedIn()) return kNpErrInvalidArg;
     const std::string cur = OnlineId();
     std::memset(id, 0, 20);
     std::memcpy(id, cur.c_str(), std::min<std::size_t>(cur.size(), 16));
@@ -186,12 +186,12 @@ s32 PS4_SYSV_ABI np_online_id(int, void* id) {
 }
 // The same handle as the online id: the session service matches peers by it.
 s32 PS4_SYSV_ABI np_get_npid(int, void* id) {
-    if (!id) return kNpErrInvalidArg;
+    if (!id || !SignedIn()) return kNpErrInvalidArg;
     FillNpId(id, OnlineId().c_str());
     return 0;
 }
 s32 PS4_SYSV_ABI np_presence_status(int, int* st) {
-    if (st) *st = 1;
+    if (st) *st = SignedIn() ? 1 : 0;
     return 0;
 }
 s32 PS4_SYSV_ABI np_cmp_online(const void* a, const void* b) {
@@ -208,25 +208,26 @@ s32 PS4_SYSV_ABI np_poll_async(int, int* result) {
     if (result) *result = 0;
     return 0; // finished
 }
-s32 PS4_SYSV_ABI np_check_availability(int, const void*, void*) { return 0; }
-s32 PS4_SYSV_ABI np_parental(int, const void*, std::int8_t* age, std::uint8_t* info) {
-    if (age) *age = 25;
-    if (info) std::memset(info, 0, 3);
-    return 0;
+s32 PS4_SYSV_ABI np_check_availability(int, const void*, void*) {
+    return SignedIn() ? 0 : kNpErrInvalidArg;
+}
+s32 PS4_SYSV_ABI np_parental(int, const void*, std::int8_t*, std::uint8_t*) {
+    // THD does not provide PSN parental-control records. Do not fabricate an age or policy.
+    return kNpErrInvalidArg;
 }
 s32 PS4_SYSV_ABI np_check_plus(int, const void*, std::uint8_t* result) {
-    if (result) result[0] = 1;
+    // THD authentication is independent of PS Plus; the account is not a PS Plus entitlement.
+    if (!result) return kNpErrInvalidArg;
+    result[0] = 0;
     return 0;
 }
-s32 PS4_SYSV_ABI np_plus_notify(int, u64) { return 0; }
+s32 PS4_SYSV_ABI np_plus_notify(int, u64) { return kNpErrInvalidArg; }
 // The game server binds the session to the account by X-BB-Token, not by this code.
 s32 PS4_SYSV_ABI npauth_get_code(int, const void*, char* code, int* issuer) {
-    if (code) {
-        std::memset(code, 0, 128);
-        std::strncpy(code, "DUMMY", 127);
-    }
-    if (issuer) *issuer = 10;
-    return 0;
+    // THD credentials are supplied by the launcher. There is no PSN device-code flow here.
+    if (code) std::memset(code, 0, 128);
+    if (issuer) *issuer = 0;
+    return kNpErrInvalidArg;
 }
 
 // ---- lookup ---------------------------------------------------------------------------------------------
@@ -250,7 +251,7 @@ s32 PS4_SYSV_ABI score_title_ctx(const void*, int) { return g_score_id.fetch_add
 s32 PS4_SYSV_ABI score_create_request(int) { return g_score_id.fetch_add(1); }
 s32 PS4_SYSV_ABI score_set_pc_id(int, int) { return 0; }
 s32 PS4_SYSV_ABI score_offline() { return kScoreErrOffline; }
-s32 PS4_SYSV_ABI score_comment_ok(int, const char*) { return 0; }
+s32 PS4_SYSV_ABI score_comment_ok(int, const char*) { return kScoreErrOffline; }
 
 // ---- WebAPI: answered here, never sent anywhere -------------------------------------------------------
 

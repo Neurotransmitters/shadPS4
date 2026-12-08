@@ -796,7 +796,8 @@ s32 PS4_SYSV_ABI m2_signaling_get_connection_status(unsigned ctx, std::uint64_t,
     return 0;
 }
 
-// The requests the summon path does not need still answer: the game runs nothing else until they do.
+// Optional Matching2 operations without a corresponding THD session-service endpoint must fail
+// through their asynchronous callback. They must not report a successful room mutation.
 s32 answer_request(unsigned ctx, const RequestOptParam* opt, unsigned* req_out, std::uint16_t event, int error,
                    const char* what) {
     std::lock_guard lk(g.mu);
@@ -837,17 +838,17 @@ s32 PS4_SYSV_ABI m2_kickout(unsigned ctx, const KickoutRequest* rq, const Reques
     return 0;
 }
 s32 PS4_SYSV_ABI m2_grant_room_owner(unsigned ctx, const void*, const RequestOptParam* opt, unsigned* req_out) {
-    return answer_request(ctx, opt, req_out, kEvGrantRoomOwner, 0, "GrantRoomOwner");
+    return answer_request(ctx, opt, req_out, kEvGrantRoomOwner, kErrServerNotAvailable, "GrantRoomOwner");
 }
 s32 PS4_SYSV_ABI m2_set_room_data_internal(unsigned ctx, const void*, const RequestOptParam* opt, unsigned* req_out) {
-    return answer_request(ctx, opt, req_out, kEvSetRoomDataInternal, 0, "SetRoomDataInternal");
+    return answer_request(ctx, opt, req_out, kEvSetRoomDataInternal, kErrServerNotAvailable, "SetRoomDataInternal");
 }
 s32 PS4_SYSV_ABI m2_set_room_data_external(unsigned ctx, const void*, const RequestOptParam* opt, unsigned* req_out) {
-    return answer_request(ctx, opt, req_out, kEvSetRoomDataExternal, 0, "SetRoomDataExternal");
+    return answer_request(ctx, opt, req_out, kEvSetRoomDataExternal, kErrServerNotAvailable, "SetRoomDataExternal");
 }
 s32 PS4_SYSV_ABI m2_set_room_member_data_internal(unsigned ctx, const void*, const RequestOptParam* opt,
                                                   unsigned* req_out) {
-    return answer_request(ctx, opt, req_out, kEvSetRoomMemberDataInternal, 0, "SetRoomMemberDataInternal");
+    return answer_request(ctx, opt, req_out, kEvSetRoomMemberDataInternal, kErrServerNotAvailable, "SetRoomMemberDataInternal");
 }
 // No room list: summons go through the game's own sign server. An error reads as nothing found.
 s32 PS4_SYSV_ABI m2_search_room(unsigned ctx, const void*, const RequestOptParam* opt, unsigned* req_out) {
@@ -870,10 +871,9 @@ s32 PS4_SYSV_ABI m2_signaling_get_ping_info(unsigned ctx, const std::uint64_t* r
     DispatchAfter(50, Prio::Request, [o, req, resp] { fire_request(o.cbFunc, o.cbFuncArg, req, kEvSignalingGetPingInfo, 0, resp); });
     return 0;
 }
-// Lobbies: never called by this game.
-s32 PS4_SYSV_ABI m2_unused(unsigned, const void*, const RequestOptParam*, unsigned* req_out) {
-    if (req_out) *req_out = g.next_req++;
-    return 0;
+// THD has no lobby service. Return an explicit unsupported error rather than a fake success.
+s32 PS4_SYSV_ABI m2_unused(unsigned, const void*, const RequestOptParam*, unsigned*) {
+    return kErrServerNotAvailable;
 }
 
 } // namespace
