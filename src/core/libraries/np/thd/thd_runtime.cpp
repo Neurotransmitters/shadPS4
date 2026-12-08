@@ -9,7 +9,6 @@
 #include <new>
 
 #include "core/kernel/kernel.h"
-#include "core/libraries/error_codes.h"
 #include "core/libraries/kernel/threads.h"
 
 namespace BbEngine {
@@ -24,7 +23,7 @@ bool CheckGuestRange(const void* address, std::size_t size, std::uint32_t requir
     VAddr map_end{};
     u32 protection{};
     if (Core::Memory::Instance()->QueryProtection(begin, &map_begin, &map_end, &protection) !=
-        ORBIS_OK)
+        Core::KernelError::Ok)
         return false;
     return begin >= map_begin && begin + size <= map_end && (protection & required) == required;
 }
