@@ -8,9 +8,9 @@
 #include <memory>
 #include <new>
 
+#include "core/kernel/kernel.h"
 #include "core/libraries/error_codes.h"
 #include "core/libraries/kernel/threads.h"
-#include "core/kernel/kernel.h"
 
 namespace BbEngine {
 namespace {
