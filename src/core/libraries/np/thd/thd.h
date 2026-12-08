@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: Copyright 2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Hunter's Dream backend, beside the shadNet one. BB_NET_BACKEND=thd (online_pool=huntersdream)
 // replaces the game's NP and sceNet imports with droogie/bbhost's (566184a; see SHADNET-PORT.md):
