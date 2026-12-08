@@ -1013,36 +1013,34 @@ s32 PS4_SYSV_ABI m2_unused(unsigned, const void*, const RequestOptParam*, unsign
 
 } // namespace
 
-void RegisterMatching2(Core::Loader::SymbolsResolver* sym) {
-#define M2(nid, fn) LIB_FUNCTION(nid, "libSceNpMatching2", 1, "libSceNpMatching2", fn)
-    M2("10t3e5+JPnU", m2_initialize);
-    M2("Mqp3lJ+sjy4", m2_terminate);
-    M2("YfmpW719rMo", m2_create_context);
-    M2("fQQfP87I7hs", m2_register_context_cb);
-    M2("7vjNQ6Z1op0", m2_context_start);
-    M2("-f6M4caNe8k", m2_context_stop);
-    M2("Nz-ZE7ur32I", m2_destroy_context);
-    M2("LhCPctIICxQ", m2_get_server_id);
-    M2("+8e7wXLmjds", m2_set_default_opt);
-    M2("p+2EnxmaAMM", m2_register_room_event_cb);
-    M2("0UMeWRGnZKA", m2_register_signaling_cb);
-    M2("4Nj7u5B5yCA", m2_register_lobby_event_cb);
-    M2("rJNPJqDCpiI", m2_get_world_info_list);
-    M2("zCWZmXXN600", m2_create_join_room);
-    M2("CSIMDsVjs-g", m2_join_room);
-    M2("BD6kfx442Do", m2_leave_room);
-    M2("tHD5FPFXtu4", m2_signaling_get_connection_status);
-    M2("VqZX7POg2Mk", m2_search_room);
-    M2("n5JmImxTiZU", m2_unused); // JoinLobby
-    M2("BBbJ92uUdCg", m2_unused); // LeaveLobby
-    M2("wyvlEgZ-55w", m2_unused); // GetLobbyInfoList
-    M2("AUVfU6byg3c", m2_kickout);
-    M2("NCP3bLGPt+o", m2_grant_room_owner);
-    M2("S9D8JSYIrjE", m2_set_room_data_internal);
-    M2("q7GK98-nYSE", m2_set_room_data_external);
-    M2("HoqTrkS9c5Q", m2_set_room_member_data_internal);
-    M2("wUmwXZHaX1w", m2_signaling_get_ping_info);
-#undef M2
+void RegisterMatching2(Libraries::HleModuleDefinition& module) {
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_initialize>("10t3e5+JPnU");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_terminate>("Mqp3lJ+sjy4");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_create_context>("YfmpW719rMo");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_register_context_cb>("fQQfP87I7hs");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_context_start>("7vjNQ6Z1op0");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_context_stop>("-f6M4caNe8k");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_destroy_context>("Nz-ZE7ur32I");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_get_server_id>("LhCPctIICxQ");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_set_default_opt>("+8e7wXLmjds");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_register_room_event_cb>("p+2EnxmaAMM");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_register_signaling_cb>("0UMeWRGnZKA");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_register_lobby_event_cb>("4Nj7u5B5yCA");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_get_world_info_list>("rJNPJqDCpiI");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_create_join_room>("zCWZmXXN600");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_join_room>("CSIMDsVjs-g");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_leave_room>("BD6kfx442Do");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_signaling_get_connection_status>("tHD5FPFXtu4");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_search_room>("VqZX7POg2Mk");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_unused>("n5JmImxTiZU");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_unused>("BBbJ92uUdCg");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_unused>("wyvlEgZ-55w");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_kickout>("AUVfU6byg3c");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_grant_room_owner>("NCP3bLGPt+o");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_set_room_data_internal>("S9D8JSYIrjE");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_set_room_data_external>("q7GK98-nYSE");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_set_room_member_data_internal>("HoqTrkS9c5Q");
+    module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2").Export<&m2_signaling_get_ping_info>("wUmwXZHaX1w");
 }
 
 } // namespace BbThd

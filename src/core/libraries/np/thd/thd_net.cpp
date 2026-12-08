@@ -1403,48 +1403,51 @@ std::string DetectLanAddress(const std::string& host) {
     return out;
 }
 
-void RegisterNet(Core::Loader::SymbolsResolver* sym) {
-    LIB_FUNCTION("Nlev7Lg8k3A", "libSceNet", 1, "libSceNet", net_init);
-    LIB_FUNCTION("cTGkc6-TBlI", "libSceNet", 1, "libSceNet", net_term);
-    LIB_FUNCTION("HQOwnfMGipQ", "libSceNet", 1, "libSceNet", net_errno_loc);
-    LIB_FUNCTION("dgJBaeJnGpo", "libSceNet", 1, "libSceNet", net_pool_create);
-    LIB_FUNCTION("K7RlrTkI-mw", "libSceNet", 1, "libSceNet", net_pool_destroy);
-    LIB_FUNCTION("Q4qBuN-c0ZM", "libSceNet", 1, "libSceNet", net_socket);
-    LIB_FUNCTION("45ggEzakPJQ", "libSceNet", 1, "libSceNet", net_socket_close);
-    LIB_FUNCTION("zJGf8xjFnQE", "libSceNet", 1, "libSceNet", net_socket_abort);
-    LIB_FUNCTION("bErx49PgxyY", "libSceNet", 1, "libSceNet", net_bind);
-    LIB_FUNCTION("kOj1HiAGE54", "libSceNet", 1, "libSceNet", net_listen);
-    LIB_FUNCTION("PIWqhn9oSxc", "libSceNet", 1, "libSceNet", net_accept);
-    LIB_FUNCTION("OXXX4mUk3uk", "libSceNet", 1, "libSceNet", net_connect);
-    LIB_FUNCTION("TSM6whtekok", "libSceNet", 1, "libSceNet", net_shutdown);
-    LIB_FUNCTION("2mKX2Spso7I", "libSceNet", 1, "libSceNet", net_setsockopt);
-    LIB_FUNCTION("xphrZusl78E", "libSceNet", 1, "libSceNet", net_getsockopt);
-    LIB_FUNCTION("hoOAofhhRvE", "libSceNet", 1, "libSceNet", net_getsockname);
-    LIB_FUNCTION("9wO9XrMsNhc", "libSceNet", 1, "libSceNet", net_recv);
-    LIB_FUNCTION("beRjXBn-z+o", "libSceNet", 1, "libSceNet", net_send);
-    LIB_FUNCTION("304ooNZxWDY", "libSceNet", 1, "libSceNet", net_recvfrom);
-    LIB_FUNCTION("gvD1greCu0A", "libSceNet", 1, "libSceNet", net_sendto);
-    LIB_FUNCTION("iWQWrwiSt8A", "libSceNet", 1, "libSceNet", net_htons);
-    LIB_FUNCTION("Rbvt+5Y2iEw", "libSceNet", 1, "libSceNet", net_htons); // ntohs
-    LIB_FUNCTION("9T2pDF2Ryqg", "libSceNet", 1, "libSceNet", net_htonl);
-    LIB_FUNCTION("pQGpHYopAIY", "libSceNet", 1, "libSceNet", net_htonl); // ntohl
-    LIB_FUNCTION("8Kcp5d-q1Uo", "libSceNet", 1, "libSceNet", net_inet_pton);
-    LIB_FUNCTION("9vA2aW+CHuA", "libSceNet", 1, "libSceNet", net_inet_ntop);
-    LIB_FUNCTION("SF47kB2MNTo", "libSceNet", 1, "libSceNet", net_epoll_create);
-    LIB_FUNCTION("Inp1lfL+Jdw", "libSceNet", 1, "libSceNet", net_epoll_destroy);
-    LIB_FUNCTION("ZVw46bsasAk", "libSceNet", 1, "libSceNet", net_epoll_control);
-    LIB_FUNCTION("drjIbDbA7UQ", "libSceNet", 1, "libSceNet", net_epoll_wait);
-    LIB_FUNCTION("w21YgGGNtBk", "libSceNet", 1, "libSceNet", net_epoll_abort);
-    LIB_FUNCTION("C4UgDHHPvdw", "libSceNet", 1, "libSceNet", net_resolver_create);
-    LIB_FUNCTION("kJlYH5uMAWI", "libSceNet", 1, "libSceNet", net_resolver_destroy);
-    LIB_FUNCTION("Nd91WaWmG2w", "libSceNet", 1, "libSceNet", net_resolver_ntoa);
-    LIB_FUNCTION("Apb4YDxKsRI", "libSceNet", 1, "libSceNet", net_resolver_aton);
-    LIB_FUNCTION("uBPlr0lbuiI", "libSceNetCtl", 1, "libSceNetCtl", ctl_get_state);
-    LIB_FUNCTION("obuxdTiwkF8", "libSceNetCtl", 1, "libSceNetCtl", ctl_get_info);
-    LIB_FUNCTION("UJ+Z7Q+4ck0", "libSceNetCtl", 1, "libSceNetCtl", ctl_register);
-    LIB_FUNCTION("Rqm2OnZMCz0", "libSceNetCtl", 1, "libSceNetCtl", ctl_unregister);
-    LIB_FUNCTION("iQw3iQPhvUQ", "libSceNetCtl", 1, "libSceNetCtl", ctl_check);
-    LIB_FUNCTION("JO4yuTuMoKI", "libSceNetCtl", 1, "libSceNetCtl", ctl_nat);
+void RegisterNet(Libraries::HleModuleDefinition& module) {
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_init>("Nlev7Lg8k3A");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_term>("cTGkc6-TBlI");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_errno_loc>("HQOwnfMGipQ");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_pool_create>("dgJBaeJnGpo");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_pool_destroy>("K7RlrTkI-mw");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_socket>("Q4qBuN-c0ZM");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_socket_close>("45ggEzakPJQ");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_socket_abort>("zJGf8xjFnQE");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_bind>("bErx49PgxyY");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_listen>("kOj1HiAGE54");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_accept>("PIWqhn9oSxc");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_connect>("OXXX4mUk3uk");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_shutdown>("TSM6whtekok");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_setsockopt>("2mKX2Spso7I");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_getsockopt>("xphrZusl78E");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_getsockname>("hoOAofhhRvE");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_recv>("9wO9XrMsNhc");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_send>("beRjXBn-z+o");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_recvfrom>("304ooNZxWDY");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_sendto>("gvD1greCu0A");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_htons>("iWQWrwiSt8A");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_htons>("Rbvt+5Y2iEw");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_htonl>("9T2pDF2Ryqg");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_htonl>("pQGpHYopAIY");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_inet_pton>("8Kcp5d-q1Uo");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_inet_ntop>("9vA2aW+CHuA");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_epoll_create>("SF47kB2MNTo");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_epoll_destroy>("Inp1lfL+Jdw");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_epoll_control>("ZVw46bsasAk");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_epoll_wait>("drjIbDbA7UQ");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_epoll_abort>("w21YgGGNtBk");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_resolver_create>("C4UgDHHPvdw");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_resolver_destroy>("kJlYH5uMAWI");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_resolver_ntoa>("Nd91WaWmG2w");
+    module.AddLibrary("libSceNet", 1, "libSceNet").Export<&net_resolver_aton>("Apb4YDxKsRI");
+}
+
+void RegisterNetCtl(Libraries::HleModuleDefinition& module) {
+    module.AddLibrary("libSceNetCtl", 1, "libSceNetCtl").Export<&ctl_get_state>("uBPlr0lbuiI");
+    module.AddLibrary("libSceNetCtl", 1, "libSceNetCtl").Export<&ctl_get_info>("obuxdTiwkF8");
+    module.AddLibrary("libSceNetCtl", 1, "libSceNetCtl").Export<&ctl_register>("UJ+Z7Q+4ck0");
+    module.AddLibrary("libSceNetCtl", 1, "libSceNetCtl").Export<&ctl_unregister>("Rqm2OnZMCz0");
+    module.AddLibrary("libSceNetCtl", 1, "libSceNetCtl").Export<&ctl_check>("iQw3iQPhvUQ");
+    module.AddLibrary("libSceNetCtl", 1, "libSceNetCtl").Export<&ctl_nat>("JO4yuTuMoKI");
 }
 
 } // namespace BbThd

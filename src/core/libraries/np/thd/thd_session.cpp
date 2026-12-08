@@ -8,6 +8,7 @@
 
 #include "thd.h"
 #include "thd_internal.h"
+#include "core/libraries/libs.h"
 
 #include <algorithm>
 #include <atomic>
@@ -977,10 +978,26 @@ std::string NpIdText(const void* npid) {
     return buf;
 }
 
-void Register(Core::Loader::SymbolsResolver* sym) {
-    RegisterNet(sym);
-    RegisterMatching2(sym);
-    RegisterNp(sym);
+void RegisterNet(Libraries::HleModuleDefinition&);
+void RegisterNetCtl(Libraries::HleModuleDefinition&);
+void RegisterMatching2(Libraries::HleModuleDefinition&);
+void RegisterNpManager(Libraries::HleModuleDefinition&);
+void RegisterNpSignaling(Libraries::HleModuleDefinition&);
+void RegisterNpCommon(Libraries::HleModuleDefinition&);
+void RegisterNpAuth(Libraries::HleModuleDefinition&);
+void RegisterNpScore(Libraries::HleModuleDefinition&);
+void RegisterNpWebApi(Libraries::HleModuleDefinition&);
+
+void Register(Libraries::HleModuleRegistry& registry) {
+    registry.RegisterModule("libSceNet", RegisterNet);
+    registry.RegisterModule("libSceNetCtl", RegisterNetCtl);
+    registry.RegisterModule("libSceNpManager", RegisterNpManager);
+    registry.RegisterModule("libSceNpMatching2", RegisterMatching2);
+    registry.RegisterModule("libSceNpSignaling", RegisterNpSignaling);
+    registry.RegisterModule("libSceNpCommon", RegisterNpCommon);
+    registry.RegisterModule("libSceNpAuth", RegisterNpAuth);
+    registry.RegisterModule("libSceNpScore", RegisterNpScore);
+    registry.RegisterModule("libSceNpWebApi", RegisterNpWebApi);
 }
 
 } // namespace BbThd

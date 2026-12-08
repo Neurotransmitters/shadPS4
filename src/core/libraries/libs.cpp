@@ -275,7 +275,7 @@ void InitHLELibs(HleModuleRegistry& hle_modules) {
 
     if (BbThd::Enabled()) {
         LOG_INFO(Lib_Kernel, "Registering The Hunter's Dream NP/Matching2/Net backend");
-        BbThd::Register(sym);
+        BbThd::Register(hle_modules);
     }
 
     auto* game_info = Common::Singleton<Common::ElfInfo>::Instance();
