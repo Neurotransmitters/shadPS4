@@ -522,6 +522,13 @@ void RegisterNpManager(Libraries::HleModuleDefinition& module) {
     module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_check_availability>("2rsFmlGWleQ");
     module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_parental>("ilwLM4zOmu4");
     module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_check_plus>("r6MyYJkryz8");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&lookup_title_ctx>("8533Q+LU7EQ");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_request_done>("mtqDK9zkoIE");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&lookup_async>("JA4+sS39GMs");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_request_done>("wLaxchvEEnk");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_request_done>("eYz4v5Uek9U");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&np_poll_async>("V4EVrruHuy8");
+    module.AddLibrary("libSceNpManager", 1, "libSceNpManager").Export<&lookup_npid>("T6tnM1Uti4g");
 }
 
 void RegisterNpCommon(Libraries::HleModuleDefinition& module) {
