@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: droogie
+// SPDX-FileCopyrightText: Copyright 2026 shadPS4 Emulator Project
 // The Hunter's Dream backend's shared pieces: settings, the account, the session service client,
 // the dispatcher that runs the game's callbacks, the peer table and the P2P port's STUN, relay
 // and hole punching. Adapted from droogie/bbhost src/net/{http,account,session,stun}.h (566184a).
@@ -16,7 +18,7 @@
 namespace BbEngine {
 bool host_read_safe(const void* p, void* out, std::size_t n);
 bool host_write_safe(void* p, const void* in, std::size_t n);
-}
+} // namespace BbEngine
 
 extern "C" int32_t runtime_thread_spawn(void** out, void* PS4_SYSV_ABI (*entry)(void*),
                                         void* argument, uint64_t stack, const char* name);
@@ -107,7 +109,8 @@ bool ServerContextStart(Json& reply, std::string& error);
 bool ServerCreateRoom(int max_members, const Json& extra, Json& reply, std::string& error);
 bool ServerJoinRoom(std::uint64_t room_id, Json& reply, std::string& error);
 bool ServerLeaveRoom(const std::string& session_id, int member_id, Json& reply, std::string& error);
-int ServerHeartbeat(const std::string& session_id, int member_id); // 1 in the room, 0 not, -1 no answer
+int ServerHeartbeat(const std::string& session_id,
+                    int member_id); // 1 in the room, 0 not, -1 no answer
 bool ServerKickMember(const std::string& session_id, int member_id, int kicker_id,
                       const std::uint8_t* opt, std::size_t opt_len, std::string& error);
 bool ServerSignalingResolve(const std::string& id, std::uint32_t* addr, std::uint16_t* port,

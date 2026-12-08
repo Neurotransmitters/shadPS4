@@ -5,8 +5,8 @@
 #include "common/assert.h"
 #include "common/logging/log.h"
 #include "core/file_sys/backends/host_fs.h"
-#include "core/loader/elf.h"
 #include "core/libraries/np/thd/thd.h"
+#include "core/loader/elf.h"
 
 namespace Core::Loader {
 

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: droogie
+// SPDX-FileCopyrightText: Copyright 2026 shadPS4 Emulator Project
 // The Hunter's Dream backend: sceNpSignaling over the peer table, and the NP manager, auth,
 // lookup, score and WebAPI imports answered here (The Hunter's Dream has no PSN behind it).
 // Adapted from droogie/bbhost src/hle/np_signaling.cpp and src/hle/system.cpp (566184a).
@@ -17,9 +19,10 @@
 namespace BbThd {
 namespace {
 
-// ---- sceNpSignaling ---------------------------------------------------------------------------------
-// The game activates a connection to a peer's NpId and expects ESTABLISHED (0x01) then ACTIVE
-// (0x0c); its status read wants 2 with the peer's address and port. 0x00 is dead.
+// ---- sceNpSignaling
+// --------------------------------------------------------------------------------- The game
+// activates a connection to a peer's NpId and expects ESTABLISHED (0x01) then ACTIVE (0x0c); its
+// status read wants 2 with the peer's address and port. 0x00 is dead.
 
 constexpr int kSigErrInvalidArg = static_cast<int>(0x80550003);
 constexpr std::uint16_t kEvDead = 0x00, kEvEstablished = 0x01, kEvActive = 0x0c;
@@ -46,25 +49,31 @@ void sig_fire(unsigned ctx, unsigned conn, std::uint16_t event, int error) {
     {
         std::lock_guard lk(g_sig_mu);
         const auto it = g_sig_ctx.find(ctx);
-        if (it == g_sig_ctx.end() || !it->second.cb) return;
+        if (it == g_sig_ctx.end() || !it->second.cb)
+            return;
         c = it->second;
     }
-    if (Trace()) Log("np: NpSignaling event 0x%x conn %u", event, conn);
-    CallGuest(c.cb, static_cast<std::int64_t>(ctx), static_cast<std::int64_t>(conn), static_cast<std::int64_t>(event),
-              static_cast<std::int64_t>(error), c.arg);
+    if (Trace())
+        Log("np: NpSignaling event 0x%x conn %u", event, conn);
+    CallGuest(c.cb, static_cast<std::int64_t>(ctx), static_cast<std::int64_t>(conn),
+              static_cast<std::int64_t>(event), static_cast<std::int64_t>(error), c.arg);
 }
 
 // A connection with a known peer: ESTABLISHED at +200 ms, ACTIVE at +400.
 void announce_locked(unsigned conn_id, Conn& c) {
-    if (c.announced || !c.member_id) return;
+    if (c.announced || !c.member_id)
+        return;
     c.announced = true;
     PeersSetConn(c.member_id, conn_id, 2);
     const unsigned ctx = c.ctx;
-    DispatchAfter(200, Prio::Signaling, [ctx, conn_id] { sig_fire(ctx, conn_id, kEvEstablished, 0); });
+    DispatchAfter(200, Prio::Signaling,
+                  [ctx, conn_id] { sig_fire(ctx, conn_id, kEvEstablished, 0); });
     DispatchAfter(400, Prio::Signaling, [ctx, conn_id] { sig_fire(ctx, conn_id, kEvActive, 0); });
 }
 
-s32 PS4_SYSV_ABI sig_init(u64, int, int, u64) { return 0; }
+s32 PS4_SYSV_ABI sig_init(u64, int, int, u64) {
+    return 0;
+}
 s32 PS4_SYSV_ABI sig_term() {
     std::lock_guard lk(g_sig_mu);
     g_sig_ctx.clear();
@@ -72,7 +81,8 @@ s32 PS4_SYSV_ABI sig_term() {
     return 0;
 }
 s32 PS4_SYSV_ABI sig_create_ctx(const void*, void* cb, void* arg, unsigned* ctx) {
-    if (!ctx) return kSigErrInvalidArg;
+    if (!ctx)
+        return kSigErrInvalidArg;
     std::lock_guard lk(g_sig_mu);
     const unsigned id = g_next_sig_ctx++;
     g_sig_ctx[id] = SigCtx{cb, arg};
@@ -82,12 +92,14 @@ s32 PS4_SYSV_ABI sig_create_ctx(const void*, void* cb, void* arg, unsigned* ctx)
 s32 PS4_SYSV_ABI sig_delete_ctx(unsigned ctx) {
     std::lock_guard lk(g_sig_mu);
     g_sig_ctx.erase(ctx);
-    for (auto it = g_conn.begin(); it != g_conn.end();) it = it->second.ctx == ctx ? g_conn.erase(it) : std::next(it);
+    for (auto it = g_conn.begin(); it != g_conn.end();)
+        it = it->second.ctx == ctx ? g_conn.erase(it) : std::next(it);
     return 0;
 }
 // Idempotent per peer: the game re-activates.
 s32 PS4_SYSV_ABI sig_activate(unsigned ctx, const void* npid, unsigned* conn_out) {
-    if (!conn_out) return kSigErrInvalidArg;
+    if (!conn_out)
+        return kSigErrInvalidArg;
     const std::string peer = NpIdText(npid);
     std::lock_guard lk(g_sig_mu);
     for (auto& [id, c] : g_conn) {
@@ -95,7 +107,8 @@ s32 PS4_SYSV_ABI sig_activate(unsigned ctx, const void* npid, unsigned* conn_out
             *conn_out = id;
             if (!c.member_id) {
                 Peer p;
-                if (PeersFindOnline(peer, &p)) c.member_id = p.member_id;
+                if (PeersFindOnline(peer, &p))
+                    c.member_id = p.member_id;
             }
             announce_locked(id, c);
             return 0;
@@ -106,7 +119,8 @@ s32 PS4_SYSV_ABI sig_activate(unsigned ctx, const void* npid, unsigned* conn_out
     c.ctx = ctx;
     c.online_id = peer;
     Peer p;
-    if (PeersFindOnline(peer, &p)) c.member_id = p.member_id;
+    if (PeersFindOnline(peer, &p))
+        c.member_id = p.member_id;
     std::string how;
     if (!c.member_id) {
         // The host activates its connection to the guest it summons before the guest is a room
@@ -117,8 +131,8 @@ s32 PS4_SYSV_ABI sig_activate(unsigned ctx, const void* npid, unsigned* conn_out
         if (ServerSignalingResolve(peer, &addr, &port, error)) {
             c.member_id = PeersProvisional(peer, addr, port).member_id;
             char text[64];
-            std::snprintf(text, sizeof(text), " (resolved %u.%u.%u.%u:%u)", addr & 0xff, (addr >> 8) & 0xff,
-                          (addr >> 16) & 0xff, addr >> 24, port);
+            std::snprintf(text, sizeof(text), " (resolved %u.%u.%u.%u:%u)", addr & 0xff,
+                          (addr >> 8) & 0xff, (addr >> 16) & 0xff, addr >> 24, port);
             how = text;
         } else {
             how = " (not known and not resolved: " + error + ")";
@@ -135,12 +149,14 @@ s32 PS4_SYSV_ABI sig_deactivate(unsigned ctx, unsigned conn) {
     const auto it = g_conn.find(conn);
     if (it != g_conn.end() && it->second.ctx == ctx) {
         it->second.dead = true;
-        if (it->second.member_id) PeersSetConn(it->second.member_id, conn, 0);
+        if (it->second.member_id)
+            PeersSetConn(it->second.member_id, conn, 0);
     }
     return 0;
 }
 // (ctxId, connId, status*, SceNetInAddr*, SceInPort_t*)
-s32 PS4_SYSV_ABI sig_status(unsigned ctx, unsigned conn, int* st, std::uint32_t* addr, std::uint16_t* port) {
+s32 PS4_SYSV_ABI sig_status(unsigned ctx, unsigned conn, int* st, std::uint32_t* addr,
+                            std::uint16_t* port) {
     int status = 0;
     std::uint32_t a = 0;
     std::uint16_t p = 0;
@@ -158,27 +174,37 @@ s32 PS4_SYSV_ABI sig_status(unsigned ctx, unsigned conn, int* st, std::uint32_t*
             }
         }
     }
-    if (st) *st = status;
-    if (addr) *addr = a;
-    if (port) *port = p;
+    if (st)
+        *st = status;
+    if (addr)
+        *addr = a;
+    if (port)
+        *port = p;
     return 0;
 }
 
-// ---- NP manager: signed in as the account, no PSN behind it -----------------------------------------
+// ---- NP manager: signed in as the account, no PSN behind it
+// -----------------------------------------
 
 constexpr int kNpErrInvalidArg = static_cast<int>(0x80550003);
 std::atomic<int> g_np_req{1};
 
-s32 PS4_SYSV_ABI np_ok() { return 0; }
-s32 PS4_SYSV_ABI np_register_cb(void*, void*) { return 0; }
+s32 PS4_SYSV_ABI np_ok() {
+    return 0;
+}
+s32 PS4_SYSV_ABI np_register_cb(void*, void*) {
+    return 0;
+}
 s32 PS4_SYSV_ABI np_get_state(int, int* state) {
-    if (!state) return kNpErrInvalidArg;
+    if (!state)
+        return kNpErrInvalidArg;
     // Signed out without an account: the game plays offline rather than under a made-up name.
     *state = SignedIn() ? 2 : 1;
     return 0;
 }
 s32 PS4_SYSV_ABI np_online_id(int, void* id) {
-    if (!id || !SignedIn()) return kNpErrInvalidArg;
+    if (!id || !SignedIn())
+        return kNpErrInvalidArg;
     const std::string cur = OnlineId();
     std::memset(id, 0, 20);
     std::memcpy(id, cur.c_str(), std::min<std::size_t>(cur.size(), 16));
@@ -186,26 +212,35 @@ s32 PS4_SYSV_ABI np_online_id(int, void* id) {
 }
 // The same handle as the online id: the session service matches peers by it.
 s32 PS4_SYSV_ABI np_get_npid(int, void* id) {
-    if (!id || !SignedIn()) return kNpErrInvalidArg;
+    if (!id || !SignedIn())
+        return kNpErrInvalidArg;
     FillNpId(id, OnlineId().c_str());
     return 0;
 }
 s32 PS4_SYSV_ABI np_presence_status(int, int* st) {
-    if (st) *st = SignedIn() ? 1 : 0;
+    if (st)
+        *st = SignedIn() ? 1 : 0;
     return 0;
 }
 s32 PS4_SYSV_ABI np_cmp_online(const void* a, const void* b) {
-    if (!a || !b) return kNpErrInvalidArg;
+    if (!a || !b)
+        return kNpErrInvalidArg;
     return std::memcmp(a, b, 16);
 }
 s32 PS4_SYSV_ABI np_cmp_npid(const void* a, const void* b) {
-    if (!a || !b) return kNpErrInvalidArg;
+    if (!a || !b)
+        return kNpErrInvalidArg;
     return std::memcmp(a, b, 36);
 }
-s32 PS4_SYSV_ABI np_create_request(const void*) { return g_np_req.fetch_add(1); }
-s32 PS4_SYSV_ABI np_request_done(int) { return 0; }
+s32 PS4_SYSV_ABI np_create_request(const void*) {
+    return g_np_req.fetch_add(1);
+}
+s32 PS4_SYSV_ABI np_request_done(int) {
+    return 0;
+}
 s32 PS4_SYSV_ABI np_poll_async(int, int* result) {
-    if (result) *result = 0;
+    if (result)
+        *result = 0;
     return 0; // finished
 }
 s32 PS4_SYSV_ABI np_check_availability(int, const void*, void*) {
@@ -217,43 +252,66 @@ s32 PS4_SYSV_ABI np_parental(int, const void*, std::int8_t*, std::uint8_t*) {
 }
 s32 PS4_SYSV_ABI np_check_plus(int, const void*, std::uint8_t* result) {
     // THD authentication is independent of PS Plus; the account is not a PS Plus entitlement.
-    if (!result) return kNpErrInvalidArg;
+    if (!result)
+        return kNpErrInvalidArg;
     result[0] = 0;
     return 0;
 }
-s32 PS4_SYSV_ABI np_plus_notify(int, u64) { return kNpErrInvalidArg; }
+s32 PS4_SYSV_ABI np_plus_notify(int, u64) {
+    return kNpErrInvalidArg;
+}
 // The game server binds the session to the account by X-BB-Token, not by this code.
 s32 PS4_SYSV_ABI npauth_get_code(int, const void*, char* code, int* issuer) {
     // THD credentials are supplied by the launcher. There is no PSN device-code flow here.
-    if (code) std::memset(code, 0, 128);
-    if (issuer) *issuer = 0;
+    if (code)
+        std::memset(code, 0, 128);
+    if (issuer)
+        *issuer = 0;
     return kNpErrInvalidArg;
 }
 
-// ---- lookup ---------------------------------------------------------------------------------------------
+// ---- lookup
+// ---------------------------------------------------------------------------------------------
 
 std::atomic<int> g_lookup_id{1};
-s32 PS4_SYSV_ABI lookup_title_ctx(const void*) { return g_lookup_id.fetch_add(1); }
-s32 PS4_SYSV_ABI lookup_async(int, const void*) { return g_lookup_id.fetch_add(1); }
+s32 PS4_SYSV_ABI lookup_title_ctx(const void*) {
+    return g_lookup_id.fetch_add(1);
+}
+s32 PS4_SYSV_ABI lookup_async(int, const void*) {
+    return g_lookup_id.fetch_add(1);
+}
 s32 PS4_SYSV_ABI lookup_npid(int, const void* online, void* npid, void*) {
-    if (!online || !npid) return kNpErrInvalidArg;
+    if (!online || !npid)
+        return kNpErrInvalidArg;
     char name[17]{};
     std::memcpy(name, online, 16);
     FillNpId(npid, name);
     return 0;
 }
 
-// ---- score: no leaderboard server ------------------------------------------------------------------
+// ---- score: no leaderboard server
+// ------------------------------------------------------------------
 
 constexpr int kScoreErrOffline = static_cast<int>(0x80550605u);
 std::atomic<int> g_score_id{1};
-s32 PS4_SYSV_ABI score_title_ctx(const void*, int) { return g_score_id.fetch_add(1); }
-s32 PS4_SYSV_ABI score_create_request(int) { return g_score_id.fetch_add(1); }
-s32 PS4_SYSV_ABI score_set_pc_id(int, int) { return 0; }
-s32 PS4_SYSV_ABI score_offline() { return kScoreErrOffline; }
-s32 PS4_SYSV_ABI score_comment_ok(int, const char*) { return kScoreErrOffline; }
+s32 PS4_SYSV_ABI score_title_ctx(const void*, int) {
+    return g_score_id.fetch_add(1);
+}
+s32 PS4_SYSV_ABI score_create_request(int) {
+    return g_score_id.fetch_add(1);
+}
+s32 PS4_SYSV_ABI score_set_pc_id(int, int) {
+    return 0;
+}
+s32 PS4_SYSV_ABI score_offline() {
+    return kScoreErrOffline;
+}
+s32 PS4_SYSV_ABI score_comment_ok(int, const char*) {
+    return kScoreErrOffline;
+}
 
-// ---- WebAPI: answered here, never sent anywhere -------------------------------------------------------
+// ---- WebAPI: answered here, never sent anywhere
+// -------------------------------------------------------
 
 constexpr int kWebApiInvalid = static_cast<int>(0x80552902);
 constexpr int kWebApiNoReq = static_cast<int>(0x80552906);
@@ -270,16 +328,28 @@ std::int64_t g_web_req = 1;
 std::unordered_map<std::int64_t, WebApiReq> g_web_reqs;
 
 std::string webapi_body_for_path(const char* path) {
-    if (path && std::strstr(path, "friendList")) return "{\"totalResults\":0,\"friendList\":[]}";
-    if (path && std::strstr(path, "blockList")) return "{\"totalResults\":0,\"blockList\":[]}";
+    if (path && std::strstr(path, "friendList"))
+        return "{\"totalResults\":0,\"friendList\":[]}";
+    if (path && std::strstr(path, "blockList"))
+        return "{\"totalResults\":0,\"blockList\":[]}";
     return "{\"totalResults\":0}";
 }
-s32 PS4_SYSV_ABI webapi_init(int, u64) { return g_web_id.fetch_add(1); }
-s32 PS4_SYSV_ABI webapi_create_ctx(int, const void*) { return g_web_id.fetch_add(1); }
-s32 PS4_SYSV_ABI webapi_create_filter(int, const void*, u64) { return g_web_id.fetch_add(1); }
-s32 PS4_SYSV_ABI webapi_reg_push(int, int, void*, void*) { return g_web_id.fetch_add(1); }
-s32 PS4_SYSV_ABI webapi_create_req(int, const char*, const char* path, int, const void*, std::int64_t* req_id) {
-    if (!path || !req_id) return kWebApiInvalid;
+s32 PS4_SYSV_ABI webapi_init(int, u64) {
+    return g_web_id.fetch_add(1);
+}
+s32 PS4_SYSV_ABI webapi_create_ctx(int, const void*) {
+    return g_web_id.fetch_add(1);
+}
+s32 PS4_SYSV_ABI webapi_create_filter(int, const void*, u64) {
+    return g_web_id.fetch_add(1);
+}
+s32 PS4_SYSV_ABI webapi_reg_push(int, int, void*, void*) {
+    return g_web_id.fetch_add(1);
+}
+s32 PS4_SYSV_ABI webapi_create_req(int, const char*, const char* path, int, const void*,
+                                   std::int64_t* req_id) {
+    if (!path || !req_id)
+        return kWebApiInvalid;
     std::lock_guard lk(g_web_mu);
     const std::int64_t id = g_web_req++;
     g_web_reqs[id] = WebApiReq{200, webapi_body_for_path(path), 0};
@@ -296,20 +366,25 @@ s32 PS4_SYSV_ABI webapi_send(std::int64_t req, const void*, u64) {
     return g_web_reqs.count(req) ? 0 : kWebApiNoReq;
 }
 s32 PS4_SYSV_ABI webapi_status(std::int64_t req, int* code) {
-    if (!code) return kWebApiInvalid;
+    if (!code)
+        return kWebApiInvalid;
     std::lock_guard lk(g_web_mu);
     const auto it = g_web_reqs.find(req);
-    if (it == g_web_reqs.end()) return kWebApiNoReq;
+    if (it == g_web_reqs.end())
+        return kWebApiNoReq;
     *code = it->second.status;
     return 0;
 }
 s32 PS4_SYSV_ABI webapi_read(std::int64_t req, void* data, u64 size) {
     std::lock_guard lk(g_web_mu);
     const auto it = g_web_reqs.find(req);
-    if (it == g_web_reqs.end()) return kWebApiNoReq;
+    if (it == g_web_reqs.end())
+        return kWebApiNoReq;
     WebApiReq& r = it->second;
-    if (!data || size == 0 || r.read_off >= r.body.size()) return 0;
-    const std::size_t n = std::min<std::size_t>(static_cast<std::size_t>(size), r.body.size() - r.read_off);
+    if (!data || size == 0 || r.read_off >= r.body.size())
+        return 0;
+    const std::size_t n =
+        std::min<std::size_t>(static_cast<std::size_t>(size), r.body.size() - r.read_off);
     std::memcpy(data, r.body.data() + r.read_off, n);
     r.read_off += n;
     return static_cast<int>(n);
@@ -318,45 +393,59 @@ bool is_content_type(const char* name) {
     return std::strcmp(name, "Content-Type") == 0 || std::strcmp(name, "content-type") == 0;
 }
 s32 PS4_SYSV_ABI webapi_hdr_len(std::int64_t req, const char* name, u64* len) {
-    if (!name || !len) return kWebApiInvalid;
+    if (!name || !len)
+        return kWebApiInvalid;
     std::lock_guard lk(g_web_mu);
-    if (!g_web_reqs.count(req)) return kWebApiNoReq;
-    if (!is_content_type(name)) return kWebApiInvalid;
+    if (!g_web_reqs.count(req))
+        return kWebApiNoReq;
+    if (!is_content_type(name))
+        return kWebApiInvalid;
     *len = sizeof(kWebApiJsonType);
     return 0;
 }
 s32 PS4_SYSV_ABI webapi_hdr_val(std::int64_t req, const char* name, char* buf, u64 n) {
-    if (!name || !buf || n == 0) return kWebApiInvalid;
+    if (!name || !buf || n == 0)
+        return kWebApiInvalid;
     std::lock_guard lk(g_web_mu);
-    if (!g_web_reqs.count(req)) return kWebApiNoReq;
-    if (!is_content_type(name)) return kWebApiInvalid;
+    if (!g_web_reqs.count(req))
+        return kWebApiNoReq;
+    if (!is_content_type(name))
+        return kWebApiInvalid;
     std::snprintf(buf, static_cast<std::size_t>(n), "%s", kWebApiJsonType);
     return 0;
 }
 s32 PS4_SYSV_ABI webapi_parse_npid(const char* json, void* npid) {
-    if (!json || !npid) return kWebApiInvalid;
+    if (!json || !npid)
+        return kWebApiInvalid;
     const char* s = json;
-    while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r') ++s;
+    while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r')
+        ++s;
     char online[17]{};
     auto take_quoted = [&](const char* p) {
         const char* q = std::strchr(p, '"');
-        if (!q) return false;
+        if (!q)
+            return false;
         ++q;
         const char* e = std::strchr(q, '"');
-        if (!e) return false;
+        if (!e)
+            return false;
         const std::size_t n = static_cast<std::size_t>(e - q);
-        if (n == 0 || n >= sizeof(online)) return false;
+        if (n == 0 || n >= sizeof(online))
+            return false;
         std::memcpy(online, q, n);
         return true;
     };
     if (*s == '{') {
         const char* key = std::strstr(s, "onlineId");
-        if (!key) key = std::strstr(s, "\"data\"");
+        if (!key)
+            key = std::strstr(s, "\"data\"");
         // The value after the key's colon.
         const char* colon = key ? std::strchr(key, ':') : nullptr;
-        if (!colon || !take_quoted(colon)) return kWebApiInvalid;
+        if (!colon || !take_quoted(colon))
+            return kWebApiInvalid;
     } else if (*s == '"') {
-        if (!take_quoted(s)) return kWebApiInvalid;
+        if (!take_quoted(s))
+            return kWebApiInvalid;
     } else {
         std::snprintf(online, sizeof(online), "%s", s);
     }
@@ -368,7 +457,8 @@ s32 PS4_SYSV_ABI webapi_parse_npid(const char* json, void* npid) {
 
 void SignalingPeerKnown(std::uint16_t member_id) {
     Peer p;
-    if (!PeersGet(member_id, &p)) return;
+    if (!PeersGet(member_id, &p))
+        return;
     std::lock_guard lk(g_sig_mu);
     for (auto& [id, c] : g_conn) {
         if (!c.dead && c.online_id == p.online_id) {
@@ -390,13 +480,15 @@ void SignalingPeerDead(const std::string& online_id) {
         }
     }
     for (const auto& [ctx, conn] : dead) {
-        DispatchAfter(100, Prio::Signaling, [ctx = ctx, conn = conn] { sig_fire(ctx, conn, kEvDead, 0); });
+        DispatchAfter(100, Prio::Signaling,
+                      [ctx = ctx, conn = conn] { sig_fire(ctx, conn, kEvDead, 0); });
     }
 }
 
 void SignalingReset() {
     std::lock_guard lk(g_sig_mu);
-    for (auto& [id, c] : g_conn) c.dead = true;
+    for (auto& [id, c] : g_conn)
+        c.dead = true;
 }
 
 void RegisterNp(Core::Loader::SymbolsResolver* sym) {
@@ -466,16 +558,16 @@ void RegisterNp(Core::Loader::SymbolsResolver* sym) {
 #undef SCORE
 #define WEB(nid, fn) LIB_FUNCTION(nid, "libSceNpWebApi", 1, "libSceNpWebApi", fn)
     WEB("G3AnLNdRBjE", webapi_init);
-    WEB("asz3TtIqGF8", np_request_done);      // Terminate
+    WEB("asz3TtIqGF8", np_request_done); // Terminate
     WEB("x1Y7yiYSk7c", webapi_create_ctx);
-    WEB("XUjdsSTTZ3U", np_request_done);      // DeleteContext
+    WEB("XUjdsSTTZ3U", np_request_done); // DeleteContext
     WEB("y5Ta5JCzQHY", webapi_create_filter);
-    WEB("zE+R6Rcx3W0", np_ok);                // DeletePushEventFilter
+    WEB("zE+R6Rcx3W0", np_ok); // DeletePushEventFilter
     WEB("PfSTDCgNMgc", webapi_reg_push);
-    WEB("qK4o2656W4w", np_ok);                // UnregisterPushEventCallback
+    WEB("qK4o2656W4w", np_ok); // UnregisterPushEventCallback
     WEB("rdgs5Z1MyFw", webapi_create_req);
     WEB("noQgleu+KLE", webapi_delete_req);
-    WEB("JzhYTP2fG18", webapi_delete_req);    // AbortRequest
+    WEB("JzhYTP2fG18", webapi_delete_req); // AbortRequest
     WEB("kVbL4hL3K7w", webapi_send);
     WEB("k210oKgP80Y", webapi_status);
     WEB("CQtPRSF6Ds8", webapi_read);

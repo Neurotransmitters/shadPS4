@@ -31,8 +31,8 @@
 #include "core/libraries/kernel/process.h"
 #include "core/libraries/libs.h"
 #include "core/libraries/network/http.h"
-#include "core/libraries/np/thd/thd.h"
 #include "core/libraries/network/http_host_overrides.h"
+#include "core/libraries/np/thd/thd.h"
 #include "http_error.h"
 
 #if __has_include(<httplib.h>)

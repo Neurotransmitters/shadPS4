@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: droogie
+// SPDX-FileCopyrightText: Copyright 2026 shadPS4 Emulator Project
 // The Hunter's Dream backend: settings, the account, the session service client, the dispatcher,
 // the peer table, the event poller and the keepalive. Adapted from droogie/bbhost
 // src/net/{http,account,session}.cpp and src/engine/summon_invite.cpp (566184a).
@@ -50,9 +52,12 @@ std::string Env(const char* name) {
     return v ? v : "";
 }
 std::string HostOf(std::string base) {
-    if (const auto s = base.find("://"); s != std::string::npos) base = base.substr(s + 3);
-    if (const auto slash = base.find('/'); slash != std::string::npos) base = base.substr(0, slash);
-    if (const auto colon = base.find(':'); colon != std::string::npos) base = base.substr(0, colon);
+    if (const auto s = base.find("://"); s != std::string::npos)
+        base = base.substr(s + 3);
+    if (const auto slash = base.find('/'); slash != std::string::npos)
+        base = base.substr(0, slash);
+    if (const auto colon = base.find(':'); colon != std::string::npos)
+        base = base.substr(0, colon);
     return base;
 }
 } // namespace
@@ -66,22 +71,29 @@ const Config& Cfg() {
     static const Config c = [] {
         Config c;
         c.np_base = Env("BB_THD_SERVER");
-        if (c.np_base.empty()) c.np_base = "https://thehuntersdream.com:18671";
-        while (!c.np_base.empty() && c.np_base.back() == '/') c.np_base.pop_back();
+        if (c.np_base.empty())
+            c.np_base = "https://thehuntersdream.com:18671";
+        while (!c.np_base.empty() && c.np_base.back() == '/')
+            c.np_base.pop_back();
         c.auth_base = Env("BB_THD_AUTH");
-        if (c.auth_base.empty()) c.auth_base = "https://thehuntersdream.com";
-        while (!c.auth_base.empty() && c.auth_base.back() == '/') c.auth_base.pop_back();
+        if (c.auth_base.empty())
+            c.auth_base = "https://thehuntersdream.com";
+        while (!c.auth_base.empty() && c.auth_base.back() == '/')
+            c.auth_base.pop_back();
         c.stun = Env("BB_THD_STUN");
         c.ruleset = Env("BB_THD_RULESET");
-        if (c.ruleset.empty()) c.ruleset = "vanilla";
+        if (c.ruleset.empty())
+            c.ruleset = "vanilla";
         // "bbport 0.6" -> "bbport/0.6": the server tells clients apart by it.
         c.client = Env("BB_CLIENT_VERSION");
-        if (c.client.empty()) c.client = "bbport";
+        if (c.client.empty())
+            c.client = "bbport";
         std::replace(c.client.begin(), c.client.end(), ' ', '/');
         c.p2p_addr = Env("BB_THD_P2P_ADDR");
         const std::string port = Env("BB_P2P_PORT");
         c.p2p_port = port.empty() ? 3658 : std::atoi(port.c_str());
-        if (c.p2p_port <= 0 || c.p2p_port > 65535) c.p2p_port = 3658;
+        if (c.p2p_port <= 0 || c.p2p_port > 65535)
+            c.p2p_port = 3658;
         c.verify_tls = Env("BB_THD_VERIFY_TLS") != "0";
         return c;
     }();
@@ -93,7 +105,8 @@ bool Enabled() {
     return on;
 }
 
-// ---- the account ----------------------------------------------------------------------------------
+// ---- the account
+// ----------------------------------------------------------------------------------
 
 namespace {
 std::mutex g_account_mu;
@@ -102,7 +115,8 @@ bool g_refused = false;
 // Read on first use: the game may ask for its NP state before the online start.
 void LoadAccountLocked() {
     static bool loaded = false;
-    if (loaded) return;
+    if (loaded)
+        return;
     loaded = true;
     g_name = Env("BB_THD_ONLINE_ID").substr(0, 16);
     g_token = Env("BB_THD_TOKEN");
@@ -132,7 +146,8 @@ void MarkRefused(const std::string& reason) {
     std::string name;
     {
         std::lock_guard lk(g_account_mu);
-        if (g_refused) return;
+        if (g_refused)
+            return;
         g_refused = true;
         name = g_name;
     }
@@ -151,29 +166,41 @@ void Initialize() {
         Log("The Hunter's Dream as %s: session service %s, P2P port %d", AccountName().c_str(),
             c.np_base.c_str(), c.p2p_port);
     } else {
-        Log("not signed in to The Hunter's Dream (the launcher's Online page): the game stays offline");
+        Log("not signed in to The Hunter's Dream (the launcher's Online page): the game stays "
+            "offline");
     }
 }
 
 // ---- JSON ---------------------------------------------------------------------------------------
 
 std::string StrOf(const Json& o, const char* key, const std::string& dflt) {
-    if (!o.is_object()) return dflt;
+    if (!o.is_object())
+        return dflt;
     const auto it = o.find(key);
-    if (it == o.end()) return dflt;
-    if (it->is_string()) return it->get<std::string>();
-    if (it->is_number_integer()) return std::to_string(it->get<long long>());
-    if (it->is_number()) return std::to_string(static_cast<long long>(it->get<double>()));
+    if (it == o.end())
+        return dflt;
+    if (it->is_string())
+        return it->get<std::string>();
+    if (it->is_number_integer())
+        return std::to_string(it->get<long long>());
+    if (it->is_number())
+        return std::to_string(static_cast<long long>(it->get<double>()));
     return dflt;
 }
 long long IntOf(const Json& o, const char* key, long long dflt) {
-    if (!o.is_object()) return dflt;
+    if (!o.is_object())
+        return dflt;
     const auto it = o.find(key);
-    if (it == o.end()) return dflt;
-    if (it->is_number_integer()) return it->get<long long>();
-    if (it->is_number()) return static_cast<long long>(it->get<double>());
-    if (it->is_string()) return std::strtoll(it->get<std::string>().c_str(), nullptr, 10);
-    if (it->is_boolean()) return it->get<bool>() ? 1 : 0;
+    if (it == o.end())
+        return dflt;
+    if (it->is_number_integer())
+        return it->get<long long>();
+    if (it->is_number())
+        return static_cast<long long>(it->get<double>());
+    if (it->is_string())
+        return std::strtoll(it->get<std::string>().c_str(), nullptr, 10);
+    if (it->is_boolean())
+        return it->get<bool>() ? 1 : 0;
     return dflt;
 }
 
@@ -201,7 +228,8 @@ HttpResult Perform(const std::string& base, const std::string& path, const std::
 #endif
     };
     const bool reused = cli != nullptr;
-    if (!cli) open();
+    if (!cli)
+        open();
     httplib::Headers headers{{"Accept", "application/json"},
                              {"User-Agent", Cfg().client},
                              {"X-BBHost-Ruleset", Cfg().ruleset}};
@@ -218,7 +246,8 @@ HttpResult Perform(const std::string& base, const std::string& path, const std::
     httplib::Result res = send();
     // A kept-alive connection the server closed meanwhile fails on its first read or write
     // ("Failed to read connection"): once more on a new one, as bbhost's fresh request would.
-    if (!res && reused && (res.error() == httplib::Error::Read || res.error() == httplib::Error::Write)) {
+    if (!res && reused &&
+        (res.error() == httplib::Error::Read || res.error() == httplib::Error::Write)) {
         open();
         res = send();
     }
@@ -246,10 +275,12 @@ bool ParseReply(const std::string& what, const HttpResult& r, Json& out, std::st
         }
     } else {
         out = Json::parse(r.body, nullptr, false);
-        if (!out.is_discarded()) return true;
+        if (!out.is_discarded())
+            return true;
         error = "bad JSON";
     }
-    if (logs.fetch_add(1) < 16) Log("np: %s -> %s", what.c_str(), error.c_str());
+    if (logs.fetch_add(1) < 16)
+        Log("np: %s -> %s", what.c_str(), error.c_str());
     return false;
 }
 } // namespace
@@ -276,7 +307,8 @@ void AddGameHeaders(std::vector<std::pair<std::string, std::string>>& headers) {
     }
     headers.emplace_back("X-BBHost-Ruleset", Cfg().ruleset);
     for (auto& [name, value] : headers) {
-        if (name.size() == 10 && std::equal(name.begin(), name.end(), "user-agent", [](char a, char b) {
+        if (name.size() == 10 &&
+            std::equal(name.begin(), name.end(), "user-agent", [](char a, char b) {
                 return std::tolower(static_cast<unsigned char>(a)) == b;
             })) {
             value += " " + Cfg().client;
@@ -285,7 +317,8 @@ void AddGameHeaders(std::vector<std::pair<std::string, std::string>>& headers) {
     }
 }
 
-// ---- the dispatcher -------------------------------------------------------------------------------
+// ---- the dispatcher
+// -------------------------------------------------------------------------------
 
 namespace {
 using Clock = std::chrono::steady_clock;
@@ -295,8 +328,10 @@ struct Due {
     std::uint64_t seq;
     std::function<void()> fn;
     bool operator<(const Due& o) const {
-        if (at != o.at) return at < o.at;
-        if (prio != o.prio) return prio < o.prio;
+        if (at != o.at)
+            return at < o.at;
+        if (prio != o.prio)
+            return prio < o.prio;
         return seq < o.seq;
     }
 };
@@ -350,7 +385,8 @@ void DispatchAfter(int delay_ms, Prio prio, std::function<void()> fn) {
     Due d{Clock::now() + std::chrono::milliseconds(delay_ms < 0 ? 0 : delay_ms),
           static_cast<int>(prio), g_seq++, std::move(fn)};
     auto it = g_due.begin();
-    while (it != g_due.end() && *it < d) ++it;
+    while (it != g_due.end() && *it < d)
+        ++it;
     g_due.insert(it, std::move(d));
     g_dcv.notify_all();
 }
@@ -360,7 +396,8 @@ std::int64_t NowMs() {
         .count();
 }
 
-// ---- our endpoint -----------------------------------------------------------------------------------
+// ---- our endpoint
+// -----------------------------------------------------------------------------------
 
 namespace {
 std::atomic<int> g_p2p_bound{0};
@@ -369,7 +406,8 @@ std::atomic<int> g_stun_rtt_us{0};
 
 std::string LocalAddrText() {
     static const std::string addr = [] {
-        if (!Cfg().p2p_addr.empty()) return Cfg().p2p_addr;
+        if (!Cfg().p2p_addr.empty())
+            return Cfg().p2p_addr;
         const std::string lan = DetectLanAddress(HostOf(Cfg().np_base));
         return lan.empty() ? std::string("127.0.0.1") : lan;
     }();
@@ -386,7 +424,8 @@ int StunRttUs() {
     return g_stun_rtt_us.load();
 }
 
-// ---- the peer table -----------------------------------------------------------------------------------
+// ---- the peer table
+// -----------------------------------------------------------------------------------
 
 namespace {
 std::mutex g_pmu;
@@ -394,13 +433,15 @@ std::map<std::uint16_t, Peer> g_peers;
 
 std::uint32_t AddrOf(const std::string& text) {
     in_addr a{};
-    if (text.empty() || inet_pton(AF_INET, text.c_str(), &a) != 1) return 0;
+    if (text.empty() || inet_pton(AF_INET, text.c_str(), &a) != 1)
+        return 0;
     return a.s_addr;
 }
 
 // A peer with a new address: probes toward it so our NAT lets its datagrams in.
 void PunchIfNew(const Peer& before, const Peer& after) {
-    if (after.online_id == OnlineId() || !after.addr || !after.port) return;
+    if (after.online_id == OnlineId() || !after.addr || !after.port)
+        return;
     if (before.addr == after.addr && before.port == after.port &&
         before.local_addr == after.local_addr && before.local_port == after.local_port) {
         return;
@@ -430,15 +471,18 @@ void PeersUpsert(const Peer& p) {
 bool PeersGet(std::uint16_t member_id, Peer* out) {
     std::lock_guard lk(g_pmu);
     const auto it = g_peers.find(member_id);
-    if (it == g_peers.end()) return false;
-    if (out) *out = it->second;
+    if (it == g_peers.end())
+        return false;
+    if (out)
+        *out = it->second;
     return true;
 }
 bool PeersFindOnline(const std::string& id, Peer* out) {
     std::lock_guard lk(g_pmu);
     for (const auto& [m, p] : g_peers) {
         if (p.online_id == id) {
-            if (out) *out = p;
+            if (out)
+                *out = p;
             return true;
         }
     }
@@ -447,7 +491,8 @@ bool PeersFindOnline(const std::string& id, Peer* out) {
 void PeersSetConn(std::uint16_t member_id, unsigned conn_id, int sig_status) {
     std::lock_guard lk(g_pmu);
     const auto it = g_peers.find(member_id);
-    if (it == g_peers.end()) return;
+    if (it == g_peers.end())
+        return;
     it->second.conn_id = conn_id;
     it->second.sig_status = sig_status;
 }
@@ -458,16 +503,19 @@ void PeersErase(std::uint16_t member_id) {
 std::vector<Peer> PeersAll() {
     std::lock_guard lk(g_pmu);
     std::vector<Peer> v;
-    for (const auto& [m, p] : g_peers) v.push_back(p);
+    for (const auto& [m, p] : g_peers)
+        v.push_back(p);
     return v;
 }
 int PeersFromMembers(const Json& members) {
-    if (!members.is_array()) return 0;
+    if (!members.is_array())
+        return 0;
     int n = 0;
     for (const Json& m : members) {
         Peer p;
         p.member_id = static_cast<std::uint16_t>(IntOf(m, "MemberId", 0));
-        if (!p.member_id) continue;
+        if (!p.member_id)
+            continue;
         p.online_id = StrOf(m, "OnlineId");
         p.addr = AddrOf(StrOf(m, "Addr"));
         p.port = static_cast<std::uint16_t>(IntOf(m, "Port", 0));
@@ -508,7 +556,8 @@ Peer PeersProvisional(const std::string& id, std::uint32_t addr, std::uint16_t p
         }
         if (!found) {
             std::uint16_t m = 0xff00;
-            while (g_peers.count(m)) ++m;
+            while (g_peers.count(m))
+                ++m;
             after.member_id = m;
             after.online_id = id;
             after.addr = addr;
@@ -520,7 +569,8 @@ Peer PeersProvisional(const std::string& id, std::uint32_t addr, std::uint16_t p
     return after;
 }
 
-// ---- STUN: the reflexive address of our P2P port ---------------------------------------------------
+// ---- STUN: the reflexive address of our P2P port
+// ---------------------------------------------------
 
 namespace {
 struct Mapped {
@@ -534,7 +584,8 @@ Mapped g_mapped;
 
 void StunServer(std::string* host, std::uint16_t* port) {
     std::string spec = Cfg().stun;
-    if (spec.empty()) spec = HostOf(Cfg().np_base);
+    if (spec.empty())
+        spec = HostOf(Cfg().np_base);
     *port = 3478;
     if (const auto colon = spec.find(':'); colon != std::string::npos) {
         *port = static_cast<std::uint16_t>(std::atoi(spec.c_str() + colon + 1));
@@ -546,14 +597,17 @@ void StunServer(std::string* host, std::uint16_t* port) {
 // At context_start, then when the answer is over two minutes old (the keepalive asks every 15 s).
 void MappedRefresh(bool force) {
     std::lock_guard lk(g_mapped.mu);
-    if (!force && g_mapped.asked && NowMs() - g_mapped.at_ms < 120000) return;
+    if (!force && g_mapped.asked && NowMs() - g_mapped.at_ms < 120000)
+        return;
     g_mapped.asked = true;
     g_mapped.at_ms = NowMs();
-    if (Cfg().stun == "off") return;
+    if (Cfg().stun == "off")
+        return;
     std::string host;
     std::uint16_t sport = 0;
     StunServer(&host, &sport);
-    if (host.empty()) return;
+    if (host.empty())
+        return;
     std::uint32_t addr = 0;
     std::uint16_t port = 0;
     bool ok = false;
@@ -567,15 +621,18 @@ void MappedRefresh(bool force) {
         }
     }
     if (!ok) {
-        if (!g_mapped.addr.empty()) return; // keep the last answer
-        Log("stun: no answer from %s:%u; the server gets the LAN address only", host.c_str(), sport);
+        if (!g_mapped.addr.empty())
+            return; // keep the last answer
+        Log("stun: no answer from %s:%u; the server gets the LAN address only", host.c_str(),
+            sport);
         return;
     }
     char text[32];
     std::snprintf(text, sizeof(text), "%u.%u.%u.%u", addr & 0xff, (addr >> 8) & 0xff,
                   (addr >> 16) & 0xff, addr >> 24);
     if (g_mapped.addr != text || g_mapped.port != port) {
-        Log("stun: %s:%u sees our P2P port %d as %s:%u", host.c_str(), sport, P2pPort(), text, port);
+        Log("stun: %s:%u sees our P2P port %d as %s:%u", host.c_str(), sport, P2pPort(), text,
+            port);
     }
     g_mapped.addr = text;
     g_mapped.port = port;
@@ -606,7 +663,8 @@ bool ServerSignalingResolve(const std::string& id, std::uint32_t* addr, std::uin
                             std::string& error) {
     Json body = {{"OnlineId", id}};
     Json reply;
-    if (!NpPost("/np/signaling/resolve", body, reply, error)) return false;
+    if (!NpPost("/np/signaling/resolve", body, reply, error))
+        return false;
     if (IntOf(reply, "ResKind", -1) != 0) {
         error = "not registered";
         return false;
@@ -617,8 +675,10 @@ bool ServerSignalingResolve(const std::string& id, std::uint32_t* addr, std::uin
         error = "no address";
         return false;
     }
-    if (addr) *addr = a;
-    if (port) *port = static_cast<std::uint16_t>(p);
+    if (addr)
+        *addr = a;
+    if (port)
+        *port = static_cast<std::uint16_t>(p);
     return true;
 }
 
@@ -640,7 +700,8 @@ bool ServerCreateRoom(int max_members, const Json& extra, Json& reply, std::stri
     Json body = OurEndpoint();
     body["MaxMembers"] = max_members;
     if (extra.is_object()) {
-        for (const auto& [k, v] : extra.items()) body[k] = v;
+        for (const auto& [k, v] : extra.items())
+            body[k] = v;
     }
     return NpPost("/mp/matching2/create_room", body, reply, error);
 }
@@ -661,7 +722,8 @@ int ServerHeartbeat(const std::string& session_id, int member_id) {
     Json body = {{"SessionId", session_id}, {"MemberId", member_id}};
     Json reply;
     std::string err;
-    if (!NpPost("/mp/matching2/heartbeat", body, reply, err, 3000)) return -1;
+    if (!NpPost("/mp/matching2/heartbeat", body, reply, err, 3000))
+        return -1;
     return IntOf(reply, "InRoom", 1) == 0 ? 0 : 1;
 }
 
@@ -672,9 +734,10 @@ bool ServerKickMember(const std::string& session_id, int member_id, int kicker_i
     std::string enc;
     opt_len = std::min<std::size_t>(opt_len, 16);
     for (std::size_t i = 0; i < opt_len; i += 3) {
-        const std::uint32_t v = (static_cast<std::uint32_t>(opt[i]) << 16) |
-                                (i + 1 < opt_len ? static_cast<std::uint32_t>(opt[i + 1]) << 8 : 0u) |
-                                (i + 2 < opt_len ? opt[i + 2] : 0u);
+        const std::uint32_t v =
+            (static_cast<std::uint32_t>(opt[i]) << 16) |
+            (i + 1 < opt_len ? static_cast<std::uint32_t>(opt[i + 1]) << 8 : 0u) |
+            (i + 2 < opt_len ? opt[i + 2] : 0u);
         enc += b64[(v >> 18) & 63];
         enc += b64[(v >> 12) & 63];
         enc += i + 1 < opt_len ? b64[(v >> 6) & 63] : '=';
@@ -697,7 +760,8 @@ void RoomClear() {
     RoomSet("", 0);
 }
 
-// ---- the event poller and the keepalive -------------------------------------------------------------
+// ---- the event poller and the keepalive
+// -------------------------------------------------------------
 
 namespace {
 std::mutex g_pollmu;
@@ -710,7 +774,8 @@ void PollerMain() {
     const std::string me = OnlineId();
     int interval_ms = 250;
     while (g_pollrun.load()) {
-        Json body = {{"OnlineId", me}, {"Cursor", g_cursor}, {"Categories", Json::array({"matching2"})}};
+        Json body = {
+            {"OnlineId", me}, {"Cursor", g_cursor}, {"Categories", Json::array({"matching2"})}};
         Json reply;
         std::string err;
         if (NpPost("/np/events/poll", body, reply, err, 4000)) {
@@ -744,7 +809,8 @@ void PollerMain() {
             interval_ms = interval_ms < 4000 ? interval_ms * 2 : 4000; // the server is away
         }
         std::unique_lock lk(g_pollmu);
-        g_pollcv.wait_for(lk, std::chrono::milliseconds(interval_ms), [] { return !g_pollrun.load(); });
+        g_pollcv.wait_for(lk, std::chrono::milliseconds(interval_ms),
+                          [] { return !g_pollrun.load(); });
     }
 }
 
@@ -784,7 +850,8 @@ void KeepaliveMain() {
             std::unique_lock lk(g_keepmu);
             g_keepcv.wait_for(lk, std::chrono::seconds(15), [] { return !g_keeprun.load(); });
         }
-        if (!g_keeprun.load()) break;
+        if (!g_keeprun.load())
+            break;
         MappedRefresh(true);
         std::string now;
         {
@@ -792,7 +859,8 @@ void KeepaliveMain() {
             now = g_mapped.addr + ":" + std::to_string(g_mapped.port);
         }
         if (now != last && now != ":0") {
-            Log("stun: our address is now %s (was %s); telling the server", now.c_str(), last.c_str());
+            Log("stun: our address is now %s (was %s); telling the server", now.c_str(),
+                last.c_str());
             ServerSignalingUpdate();
             last = now;
         }
@@ -803,10 +871,12 @@ void KeepaliveMain() {
 void PollerStart(std::function<void(const Json&)> handler) {
     std::lock_guard lk(g_pollmu);
     g_handler = std::move(handler);
-    if (g_pollrun.exchange(true)) return;
+    if (g_pollrun.exchange(true))
+        return;
     g_cursor = 0;
     std::thread(PollerMain).detach();
-    if (!g_keeprun.exchange(true)) std::thread(KeepaliveMain).detach();
+    if (!g_keeprun.exchange(true))
+        std::thread(KeepaliveMain).detach();
 }
 
 void PollerStop() {
@@ -820,13 +890,14 @@ void PollerStop() {
     g_pollcv.notify_all();
 }
 
-// ---- game memory: 1.09's addresses (Binary Ninja, image base 0x400000) -------------------------------
+// ---- game memory: 1.09's addresses (Binary Ninja, image base 0x400000)
+// -------------------------------
 
 namespace {
 constexpr std::uint64_t kImageBase = 0x400000;
-constexpr std::uint64_t kCharaStep = 0x2043ee0;      // the login's character step (1.09's check)
-constexpr std::uint64_t kSignalingGate = 0x586cc09;  // u8: the NpMatching2 callbacks' gate
-constexpr std::uint64_t kFrpgNetMan = 0x593b120;     // FrpgNetMan* (the singleton's slot)
+constexpr std::uint64_t kCharaStep = 0x2043ee0;     // the login's character step (1.09's check)
+constexpr std::uint64_t kSignalingGate = 0x586cc09; // u8: the NpMatching2 callbacks' gate
+constexpr std::uint64_t kFrpgNetMan = 0x593b120;    // FrpgNetMan* (the singleton's slot)
 constexpr std::uint32_t kAreaOff = 0xa7c, kLevelOff = 0xaa8, kPosOff = 0xaac;
 const std::uint8_t kCharaStepPrologue[] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56,
                                            0x41, 0x54, 0x53, 0x48, 0x83, 0xec, 0x40};
@@ -834,16 +905,17 @@ std::uint8_t* g_image = nullptr;
 
 template <typename T>
 bool ReadGuest(std::uint64_t at, T* out) {
-    return at > 0x10000 && BbEngine::host_read_safe(reinterpret_cast<const void*>(at), out, sizeof(T));
+    return at > 0x10000 &&
+           BbEngine::host_read_safe(reinterpret_cast<const void*>(at), out, sizeof(T));
 }
 } // namespace
 
 void SetImage(std::uint8_t* image, std::uint64_t size) {
     g_image = nullptr;
-    if (!image || size < kFrpgNetMan + 8 - kImageBase) return;
+    if (!image || size < kFrpgNetMan + 8 - kImageBase)
+        return;
     std::uint8_t prologue[sizeof(kCharaStepPrologue)]{};
-    if (!BbEngine::host_read_safe(image + (kCharaStep - kImageBase), prologue,
-                                  sizeof(prologue)) ||
+    if (!BbEngine::host_read_safe(image + (kCharaStep - kImageBase), prologue, sizeof(prologue)) ||
         std::memcmp(prologue, kCharaStepPrologue, sizeof(kCharaStepPrologue)) != 0) {
         return; // not Bloodborne 1.09, or its code segment is not mapped yet
     }
@@ -852,10 +924,12 @@ void SetImage(std::uint8_t* image, std::uint64_t size) {
 
 // The game's matching callbacks queue events only while this byte is 1; on PSN it was set for it.
 void SetSignalingGate() {
-    if (!g_image) return;
+    if (!g_image)
+        return;
     auto* gate = g_image + (kSignalingGate - kImageBase);
     std::uint8_t value{};
-    if (!BbEngine::host_read_safe(gate, &value, sizeof(value))) return;
+    if (!BbEngine::host_read_safe(gate, &value, sizeof(value)))
+        return;
     if (value != 1) {
         value = 1;
         if (BbEngine::host_write_safe(gate, &value, sizeof(value))) {
@@ -866,12 +940,14 @@ void SetSignalingGate() {
 
 // The host's area, level and position for the invite the server relays to the summoned player.
 void HostExtra(Json& extra) {
-    if (!g_image) return;
+    if (!g_image)
+        return;
     std::uint64_t man = 0;
     std::uint32_t area = 0, level = 0;
     float pos[3] = {};
     if (!ReadGuest(reinterpret_cast<std::uint64_t>(g_image + (kFrpgNetMan - kImageBase)), &man) ||
-        man <= 0x10000 || !ReadGuest(man + kAreaOff, &area) || !ReadGuest(man + kLevelOff, &level) ||
+        man <= 0x10000 || !ReadGuest(man + kAreaOff, &area) ||
+        !ReadGuest(man + kLevelOff, &level) ||
         !BbEngine::host_read_safe(reinterpret_cast<const void*>(man + kPosOff), pos, sizeof(pos))) {
         return;
     }
@@ -881,17 +957,21 @@ void HostExtra(Json& extra) {
     extra["MemberTag"] = 1;
 }
 
-// ---- SceNpId: the online id in its first 16 bytes --------------------------------------------------
+// ---- SceNpId: the online id in its first 16 bytes
+// --------------------------------------------------
 
 void FillNpId(void* out, const char* online) {
-    if (!out) return;
+    if (!out)
+        return;
     std::memset(out, 0, 36);
-    if (!online || !online[0]) online = "Player";
+    if (!online || !online[0])
+        online = "Player";
     std::snprintf(static_cast<char*>(out), 17, "%s", online);
 }
 
 std::string NpIdText(const void* npid) {
-    if (!npid) return "";
+    if (!npid)
+        return "";
     char buf[17]{};
     std::memcpy(buf, npid, 16);
     return buf;
@@ -910,5 +990,6 @@ extern "C" bool bbthd_enabled() {
     return BbThd::Enabled();
 }
 extern "C" void bbthd_add_game_headers(std::vector<std::pair<std::string, std::string>>* headers) {
-    if (headers) BbThd::AddGameHeaders(*headers);
+    if (headers)
+        BbThd::AddGameHeaders(*headers);
 }

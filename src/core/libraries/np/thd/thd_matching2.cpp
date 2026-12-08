@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: droogie
+// SPDX-FileCopyrightText: Copyright 2026 shadPS4 Emulator Project
 // The Hunter's Dream backend: sceNpMatching2 over its session service. Adapted from droogie/bbhost
 // src/hle/np_matching2.cpp (566184a). The timings and their order are
 // the co-op contract bbhost found the game needs.
@@ -45,7 +47,8 @@ struct RoomMemberDataInternal {
     void* roomMemberBinAttrInternal;
     std::uint64_t roomMemberBinAttrInternalNum;
 };
-static_assert(offsetof(RoomMemberDataInternal, memberId) == 0x38 && sizeof(RoomMemberDataInternal) == 0x58);
+static_assert(offsetof(RoomMemberDataInternal, memberId) == 0x38 &&
+              sizeof(RoomMemberDataInternal) == 0x58);
 
 struct RoomMemberDataInternalList {
     RoomMemberDataInternal* members;
@@ -59,8 +62,8 @@ struct CreateJoinRoomResponse {
 };
 struct World {
     World* next;
-    std::uint32_t worldId, numOfLobby, curNumOfTotalLobby, maxNumOfTotalLobby, curNumOfRoom, maxNumOfRoom,
-        curNumOfTotalRoomMember, numOfRoom;
+    std::uint32_t worldId, numOfLobby, curNumOfTotalLobby, maxNumOfTotalLobby, curNumOfRoom,
+        maxNumOfRoom, curNumOfTotalRoomMember, numOfRoom;
 };
 static_assert(sizeof(World) == 0x28);
 struct GetWorldInfoListResponse {
@@ -90,7 +93,8 @@ struct RoomUpdateInfo {
     std::uint8_t optData[16];
     std::uint64_t optDataLen;
 };
-static_assert(offsetof(RoomUpdateInfo, optData) == 8 && offsetof(RoomUpdateInfo, optDataLen) == 0x18);
+static_assert(offsetof(RoomUpdateInfo, optData) == 8 &&
+              offsetof(RoomUpdateInfo, optDataLen) == 0x18);
 struct KickoutRequest {
     std::uint64_t roomId;
     std::uint16_t memberId;
@@ -99,7 +103,8 @@ struct KickoutRequest {
     std::uint8_t optData[16];
     std::uint64_t optDataLen;
 };
-static_assert(offsetof(KickoutRequest, optData) == 0x10 && offsetof(KickoutRequest, optDataLen) == 0x20);
+static_assert(offsetof(KickoutRequest, optData) == 0x10 &&
+              offsetof(KickoutRequest, optDataLen) == 0x20);
 struct SignalingGetPingInfoResponse {
     std::uint16_t serverId;
     std::uint16_t pad;
@@ -109,14 +114,16 @@ struct SignalingGetPingInfoResponse {
     std::uint32_t pad2;
 };
 
-constexpr std::uint16_t kEvGetWorldInfoList = 0x0002, kEvSetRoomDataExternal = 0x0004, kEvCreateJoinRoom = 0x0101,
-                        kEvJoinRoom = 0x0102, kEvLeaveRoom = 0x0103, kEvKickoutRoomMember = 0x0104,
-                        kEvGrantRoomOwner = 0x0105, kEvSearchRoom = 0x0106, kEvSetRoomDataInternal = 0x0109,
+constexpr std::uint16_t kEvGetWorldInfoList = 0x0002, kEvSetRoomDataExternal = 0x0004,
+                        kEvCreateJoinRoom = 0x0101, kEvJoinRoom = 0x0102, kEvLeaveRoom = 0x0103,
+                        kEvKickoutRoomMember = 0x0104, kEvGrantRoomOwner = 0x0105,
+                        kEvSearchRoom = 0x0106, kEvSetRoomDataInternal = 0x0109,
                         kEvSetRoomMemberDataInternal = 0x010B, kEvSignalingGetPingInfo = 0x0E01,
                         kEvMemberJoined = 0x1101, kEvMemberLeft = 0x1102, kEvKickedOut = 0x1103,
-                        kEvRoomDestroyed = 0x1104, kEvSignalingDead = 0x5101, kEvSignalingEstablished = 0x5102,
-                        kEvContextStarted = 0x6F02;
-constexpr std::uint8_t kCauseLeave = 1, kCauseKickout = 2, kCauseServerOperation = 4, kCauseMemberDisappeared = 5;
+                        kEvRoomDestroyed = 0x1104, kEvSignalingDead = 0x5101,
+                        kEvSignalingEstablished = 0x5102, kEvContextStarted = 0x6F02;
+constexpr std::uint8_t kCauseLeave = 1, kCauseKickout = 2, kCauseServerOperation = 4,
+                       kCauseMemberDisappeared = 5;
 constexpr int kErrInvalidArg = static_cast<int>(0x80550C03);
 constexpr int kErrContext = static_cast<int>(0x80550C06);
 constexpr int kErrServerNotAvailable = static_cast<int>(0x80550C28);
@@ -158,14 +165,17 @@ T* Hold(std::size_t extra = 0) {
     held->bytes.assign(sizeof(T) + extra, 0);
     T* p = reinterpret_cast<T*>(held->bytes.data());
     g.held.push_back(std::move(held));
-    if (g.held.size() > 8) g.held.erase(g.held.begin());
+    if (g.held.size() > 8)
+        g.held.erase(g.held.begin());
     return p;
 }
 
 void fire_request(void* fn, void* arg, unsigned req, std::uint16_t event, int error, void* data) {
-    if (!fn) return;
+    if (!fn)
+        return;
     if (Trace() || event != kEvGetWorldInfoList) {
-        Log("np: REQUEST_CB event 0x%x req %u error 0x%x", event, req, static_cast<unsigned>(error));
+        Log("np: REQUEST_CB event 0x%x req %u error 0x%x", event, req,
+            static_cast<unsigned>(error));
     }
     CallGuest(fn, static_cast<std::int64_t>(g.ctx_id), static_cast<std::int64_t>(req),
               static_cast<std::int64_t>(event), static_cast<std::int64_t>(error), data, arg);
@@ -176,37 +186,50 @@ struct M2Call {
     void* fn = nullptr;
     std::int64_t a[6] = {};
     void run() const {
-        if (fn) CallGuest(fn, a[0], a[1], a[2], a[3], a[4], a[5]);
+        if (fn)
+            CallGuest(fn, a[0], a[1], a[2], a[3], a[4], a[5]);
     }
 };
 M2Call request_call(void* fn, void* arg, unsigned req, std::uint16_t event, int error, void* data) {
-    if (!fn) return {};
+    if (!fn)
+        return {};
     if (Trace() || event != kEvGetWorldInfoList) {
-        Log("np: REQUEST_CB event 0x%x req %u error 0x%x", event, req, static_cast<unsigned>(error));
+        Log("np: REQUEST_CB event 0x%x req %u error 0x%x", event, req,
+            static_cast<unsigned>(error));
     }
-    return {fn, {static_cast<std::int64_t>(g.ctx_id), static_cast<std::int64_t>(req), static_cast<std::int64_t>(event),
-                 error, reinterpret_cast<std::int64_t>(data), reinterpret_cast<std::int64_t>(arg)}};
+    return {fn,
+            {static_cast<std::int64_t>(g.ctx_id), static_cast<std::int64_t>(req),
+             static_cast<std::int64_t>(event), error, reinterpret_cast<std::int64_t>(data),
+             reinterpret_cast<std::int64_t>(arg)}};
 }
 M2Call context_call(std::uint16_t event, int cause, int error) {
-    if (!g.ctx_cb) return {};
+    if (!g.ctx_cb)
+        return {};
     Log("np: CONTEXT_CB event 0x%x", event);
-    return {g.ctx_cb, {static_cast<std::int64_t>(g.ctx_id), static_cast<std::int64_t>(event), cause, error,
-                       reinterpret_cast<std::int64_t>(g.ctx_arg), 0}};
+    return {g.ctx_cb,
+            {static_cast<std::int64_t>(g.ctx_id), static_cast<std::int64_t>(event), cause, error,
+             reinterpret_cast<std::int64_t>(g.ctx_arg), 0}};
 }
 M2Call room_event_call(std::uint16_t event, void* data, std::uint64_t room_id) {
-    if (!g.room_cb) return {};
+    if (!g.room_cb)
+        return {};
     Log("np: ROOM_EVENT_CB event 0x%x room %llu", event, static_cast<unsigned long long>(room_id));
-    return {g.room_cb, {static_cast<std::int64_t>(g.ctx_id), static_cast<std::int64_t>(room_id),
-                        static_cast<std::int64_t>(event), reinterpret_cast<std::int64_t>(data),
-                        reinterpret_cast<std::int64_t>(g.room_arg), 0}};
+    return {g.room_cb,
+            {static_cast<std::int64_t>(g.ctx_id), static_cast<std::int64_t>(room_id),
+             static_cast<std::int64_t>(event), reinterpret_cast<std::int64_t>(data),
+             reinterpret_cast<std::int64_t>(g.room_arg), 0}};
 }
-M2Call room_event_call(std::uint16_t event, void* data) { return room_event_call(event, data, g.room_id); }
+M2Call room_event_call(std::uint16_t event, void* data) {
+    return room_event_call(event, data, g.room_id);
+}
 void fire_signaling(std::uint16_t member, std::uint16_t event, int error, std::uint64_t room_id) {
-    if (!g.sig_cb) return;
-    if (Trace()) Log("np: SIGNALING_CB event 0x%x member %u", event, member);
+    if (!g.sig_cb)
+        return;
+    if (Trace())
+        Log("np: SIGNALING_CB event 0x%x member %u", event, member);
     CallGuest(g.sig_cb, static_cast<std::int64_t>(g.ctx_id), static_cast<std::int64_t>(room_id),
-              static_cast<std::int64_t>(member), static_cast<std::int64_t>(event), static_cast<std::int64_t>(error),
-              g.sig_arg);
+              static_cast<std::int64_t>(member), static_cast<std::int64_t>(event),
+              static_cast<std::int64_t>(error), g.sig_arg);
 }
 void fire_signaling(std::uint16_t member, std::uint16_t event, int error) {
     fire_signaling(member, event, error, g.room_id);
@@ -216,7 +239,8 @@ void fire_signaling(std::uint16_t member, std::uint16_t event, int error) {
 std::vector<Peer> room_peers() {
     std::vector<Peer> v;
     for (const Peer& p : PeersAll()) {
-        if (p.member_id < 0xff00) v.push_back(p);
+        if (p.member_id < 0xff00)
+            v.push_back(p);
     }
     return v;
 }
@@ -224,25 +248,31 @@ std::vector<Peer> room_peers() {
 // ESTABLISHED for every member, self included, before the game's signaling poll.
 void schedule_established_for_all(int delay_ms) {
     std::vector<std::uint16_t> ids;
-    for (const Peer& p : room_peers()) ids.push_back(p.member_id);
+    for (const Peer& p : room_peers())
+        ids.push_back(p.member_id);
     ids.push_back(g.member_id);
     DispatchAfter(delay_ms, Prio::Signaling, [ids] {
-        for (std::uint16_t m : ids) fire_signaling(m, kEvSignalingEstablished, 0);
+        for (std::uint16_t m : ids)
+            fire_signaling(m, kEvSignalingEstablished, 0);
     });
 }
 // DEAD for each member first, then the room event.
-void schedule_dead(const std::vector<std::uint16_t>& ids, int error, std::uint64_t room_id, int delay_ms) {
-    if (ids.empty()) return;
+void schedule_dead(const std::vector<std::uint16_t>& ids, int error, std::uint64_t room_id,
+                   int delay_ms) {
+    if (ids.empty())
+        return;
     DispatchAfter(delay_ms, Prio::Signaling, [ids, error, room_id] {
-        for (std::uint16_t m : ids) fire_signaling(m, kEvSignalingDead, error, room_id);
+        for (std::uint16_t m : ids)
+            fire_signaling(m, kEvSignalingDead, error, room_id);
     });
 }
 
-CreateJoinRoomResponse* build_room_response(std::uint64_t room_id, std::uint16_t self_id, std::uint16_t owner_id,
-                                            std::uint16_t max_slot) {
+CreateJoinRoomResponse* build_room_response(std::uint64_t room_id, std::uint16_t self_id,
+                                            std::uint16_t owner_id, std::uint16_t max_slot) {
     const std::vector<Peer> peers = room_peers();
     const std::size_t n = peers.size() + 1;
-    auto* resp = Hold<CreateJoinRoomResponse>(sizeof(RoomDataInternal) + n * sizeof(RoomMemberDataInternal));
+    auto* resp =
+        Hold<CreateJoinRoomResponse>(sizeof(RoomDataInternal) + n * sizeof(RoomMemberDataInternal));
     auto* room = reinterpret_cast<RoomDataInternal*>(resp + 1);
     auto* members = reinterpret_cast<RoomMemberDataInternal*>(room + 1);
     room->maxSlot = max_slot ? max_slot : 5;
@@ -260,8 +290,10 @@ CreateJoinRoomResponse* build_room_response(std::uint64_t room_id, std::uint16_t
         FillNpId(m.npId, online.c_str());
         m.memberId = member_id;
         m.natType = 1;
-        if (member_id && member_id <= 64) joined |= 1ull << (member_id - 1);
-        if (member_id == self_id) resp->members.me = &m;
+        if (member_id && member_id <= 64)
+            joined |= 1ull << (member_id - 1);
+        if (member_id == self_id)
+            resp->members.me = &m;
         if (member_id == owner_id) {
             resp->members.owner = &m;
             m.flagAttr |= 0x80000000u; // OWNER
@@ -269,12 +301,14 @@ CreateJoinRoomResponse* build_room_response(std::uint64_t room_id, std::uint16_t
         ++i;
     };
     put(self_id, OnlineId());
-    for (const Peer& p : peers) put(p.member_id, p.online_id);
+    for (const Peer& p : peers)
+        put(p.member_id, p.online_id);
     room->joinedSlotMask = joined;
     resp->roomData = room;
     resp->members.members = members;
     resp->members.membersNum = n;
-    if (!resp->members.owner) resp->members.owner = resp->members.me;
+    if (!resp->members.owner)
+        resp->members.owner = resp->members.me;
     return resp;
 }
 
@@ -284,17 +318,20 @@ RoomMemberUpdateInfo* build_member_update(const Peer& p, std::uint8_t cause) {
     FillNpId(m->npId, p.online_id.c_str());
     m->memberId = p.member_id;
     m->natType = 1;
-    if (p.member_id == g.owner_id) m->flagAttr |= 0x80000000u;
+    if (p.member_id == g.owner_id)
+        m->flagAttr |= 0x80000000u;
     info->roomMemberDataInternal = m;
     info->eventCause = cause;
     return info;
 }
 
-RoomUpdateInfo* build_room_update(std::uint8_t cause, const std::uint8_t* opt, std::size_t opt_len) {
+RoomUpdateInfo* build_room_update(std::uint8_t cause, const std::uint8_t* opt,
+                                  std::size_t opt_len) {
     auto* info = Hold<RoomUpdateInfo>();
     info->eventCause = cause;
     opt_len = std::min(opt_len, sizeof(info->optData));
-    if (opt && opt_len) std::memcpy(info->optData, opt, opt_len);
+    if (opt && opt_len)
+        std::memcpy(info->optData, opt, opt_len);
     info->optDataLen = opt_len;
     return info;
 }
@@ -317,7 +354,8 @@ void forget_room_locked() {
 // Our LeaveRoom (or the context going away): out of the server's room, DEAD for every member,
 // then 0x103 at +300 ms.
 void end_session_locked(const char* why) {
-    if (!g.in_room && !g.leave_pending) return;
+    if (!g.in_room && !g.leave_pending)
+        return;
     Log("np: session over (%s): room %llu", why, static_cast<unsigned long long>(g.room_id));
     if (!g.session_id.empty()) {
         Json reply;
@@ -325,24 +363,29 @@ void end_session_locked(const char* why) {
         ServerLeaveRoom(g.session_id, g.member_id, reply, err);
     }
     std::vector<std::uint16_t> ids;
-    for (const Peer& p : room_peers()) ids.push_back(p.member_id);
+    for (const Peer& p : room_peers())
+        ids.push_back(p.member_id);
     schedule_dead(ids, kErrTerminatedByMyself, g.room_id, 0);
     if (g.leave_pending) {
         const unsigned req = g.leave_req;
         const RequestOptParam opt = g.leave_opt;
         g.leave_pending = false;
-        DispatchAfter(300, Prio::Request, [req, opt] { fire_request(opt.cbFunc, opt.cbFuncArg, req, kEvLeaveRoom, 0, nullptr); });
+        DispatchAfter(300, Prio::Request, [req, opt] {
+            fire_request(opt.cbFunc, opt.cbFuncArg, req, kEvLeaveRoom, 0, nullptr);
+        });
     }
     forget_room_locked();
 }
 
 // The server ended our membership: the game hears KICKEDOUT or ROOM_DESTROYED after a DEAD per
 // member, or it goes on summoning into a room the server no longer has.
-void room_gone_locked(std::uint16_t event, std::uint8_t cause, const std::uint8_t* opt, std::size_t opt_len,
-                      const std::string& why) {
-    if (!g.in_room) return;
+void room_gone_locked(std::uint16_t event, std::uint8_t cause, const std::uint8_t* opt,
+                      std::size_t opt_len, const std::string& why) {
+    if (!g.in_room)
+        return;
     const std::uint64_t room = g.room_id;
-    Log("np: room %llu gone (%s): the game hears 0x%x", static_cast<unsigned long long>(room), why.c_str(), event);
+    Log("np: room %llu gone (%s): the game hears 0x%x", static_cast<unsigned long long>(room),
+        why.c_str(), event);
     std::vector<std::uint16_t> ids;
     for (const Peer& p : room_peers()) {
         ids.push_back(p.member_id);
@@ -375,7 +418,8 @@ void heartbeat_loop() {
     if (!sid.empty() && ServerHeartbeat(sid, mid) == 0) {
         std::lock_guard lk(g.mu);
         if (g.in_room && g.session_id == sid) {
-            room_gone_locked(kEvRoomDestroyed, kCauseServerOperation, nullptr, 0, "the server has no room for us");
+            room_gone_locked(kEvRoomDestroyed, kCauseServerOperation, nullptr, 0,
+                             "the server has no room for us");
         }
     }
     DispatchAfter(5000, Prio::Request, heartbeat_loop);
@@ -387,12 +431,18 @@ std::vector<std::uint8_t> b64_decode(const std::string& in) {
     int bits = 0;
     for (char ch : in) {
         int v;
-        if (ch >= 'A' && ch <= 'Z') v = ch - 'A';
-        else if (ch >= 'a' && ch <= 'z') v = ch - 'a' + 26;
-        else if (ch >= '0' && ch <= '9') v = ch - '0' + 52;
-        else if (ch == '+') v = 62;
-        else if (ch == '/') v = 63;
-        else continue;
+        if (ch >= 'A' && ch <= 'Z')
+            v = ch - 'A';
+        else if (ch >= 'a' && ch <= 'z')
+            v = ch - 'a' + 26;
+        else if (ch >= '0' && ch <= '9')
+            v = ch - '0' + 52;
+        else if (ch == '+')
+            v = 62;
+        else if (ch == '/')
+            v = 63;
+        else
+            continue;
         acc = (acc << 6) | static_cast<std::uint32_t>(v);
         bits += 6;
         if (bits >= 8) {
@@ -403,19 +453,24 @@ std::vector<std::uint8_t> b64_decode(const std::string& in) {
     return out;
 }
 
-bool is_loopback(std::uint32_t addr_nbo) { return (addr_nbo & 0xff) == 127; }
+bool is_loopback(std::uint32_t addr_nbo) {
+    return (addr_nbo & 0xff) == 127;
+}
 bool server_is_local() {
     const std::string base = NpBase();
-    return base.find("://127.") != std::string::npos || base.find("://localhost") != std::string::npos;
+    return base.find("://127.") != std::string::npos ||
+           base.find("://localhost") != std::string::npos;
 }
 
 void on_server_event(const Json& ev);
 
 bool defer_for_join_locked(const Json& ev) {
     const auto room = static_cast<std::uint64_t>(IntOf(ev, "RoomId", 0));
-    if (g.in_room || !room || room != g.joining_room) return false;
+    if (g.in_room || !room || room != g.joining_room)
+        return false;
     const long long tries = IntOf(ev, "_Deferred", 0);
-    if (tries >= 20) return false;
+    if (tries >= 20)
+        return false;
     Json again = ev;
     again["_Deferred"] = tries + 1;
     DispatchAfter(250, Prio::RoomEvent, [again] { on_server_event(again); });
@@ -441,26 +496,35 @@ void on_server_event(const Json& ev) {
         PeersFromMembers(Json::array({rec}));
         Peer seeded;
         if (PeersGet(1, &seeded) && is_loopback(seeded.addr) && !server_is_local()) {
-            if (had) PeersUpsert(before);
-            else PeersErase(1);
+            if (had)
+                PeersUpsert(before);
+            else
+                PeersErase(1);
         }
-        Log("np: guest_invite: room %lld from %s (%s:%lld)", IntOf(ev, "RoomId", 0), StrOf(ev, "HostOnlineId").c_str(),
-            StrOf(ev, "HostAddr").c_str(), IntOf(ev, "HostPort", 0));
+        Log("np: guest_invite: room %lld from %s (%s:%lld)", IntOf(ev, "RoomId", 0),
+            StrOf(ev, "HostOnlineId").c_str(), StrOf(ev, "HostAddr").c_str(),
+            IntOf(ev, "HostPort", 0));
         return;
     }
     if (name == "room_member_joined") {
         std::lock_guard lk(g.mu);
         const auto mid = static_cast<std::uint16_t>(IntOf(ev, "MemberId", 0));
-        if (defer_for_join_locked(ev)) return;
-        if (!g.in_room || !mid || mid == g.member_id) return;
-        if (static_cast<std::uint64_t>(IntOf(ev, "RoomId", 0)) != g.room_id) return;
+        if (defer_for_join_locked(ev))
+            return;
+        if (!g.in_room || !mid || mid == g.member_id)
+            return;
+        if (static_cast<std::uint64_t>(IntOf(ev, "RoomId", 0)) != g.room_id)
+            return;
         Peer known;
         const bool already = PeersGet(mid, &known) && known.online_id == StrOf(ev, "OnlineId");
-        if (PeersFromMembers(Json::array({ev})) == 0) return;
+        if (PeersFromMembers(Json::array({ev})) == 0)
+            return;
         Peer p;
-        if (!PeersGet(mid, &p)) return;
+        if (!PeersGet(mid, &p))
+            return;
         SignalingPeerKnown(p.member_id);
-        if (already) return; // the address is news, the member is not
+        if (already)
+            return; // the address is news, the member is not
         Log("np: member %u (%s) joined room %llu", p.member_id, p.online_id.c_str(),
             static_cast<unsigned long long>(g.room_id));
         DispatchAfter(300, Prio::RoomEvent, [p] {
@@ -480,14 +544,18 @@ void on_server_event(const Json& ev) {
     if (name == "room_member_left") {
         std::lock_guard lk(g.mu);
         const auto mid = static_cast<std::uint16_t>(IntOf(ev, "MemberId", 0));
-        if (defer_for_join_locked(ev)) return;
-        if (static_cast<std::uint64_t>(IntOf(ev, "RoomId", 0)) != g.room_id) return;
+        if (defer_for_join_locked(ev))
+            return;
+        if (static_cast<std::uint64_t>(IntOf(ev, "RoomId", 0)) != g.room_id)
+            return;
         Peer p;
-        if (!PeersGet(mid, &p)) return;
+        if (!PeersGet(mid, &p))
+            return;
         const std::string reason = StrOf(ev, "Reason");
         const std::uint8_t cause = reason == "kicked" ? kCauseKickout
-                                   : (reason == "leave_room" || reason.empty()) ? kCauseLeave
-                                                                                : kCauseMemberDisappeared;
+                                   : (reason == "leave_room" || reason.empty())
+                                       ? kCauseLeave
+                                       : kCauseMemberDisappeared;
         Log("np: member %u (%s) left (%s)", mid, p.online_id.c_str(), reason.c_str());
         // DEAD for that member, then MEMBER_LEFT; the room stays ours.
         schedule_dead({mid}, kErrTerminatedByPeer, g.room_id, 0);
@@ -502,22 +570,27 @@ void on_server_event(const Json& ev) {
         SignalingPeerDead(p.online_id);
         PeersErase(mid);
         for (const Peer& q : PeersAll()) {
-            if (q.member_id >= 0xff00 && q.online_id == p.online_id) PeersErase(q.member_id);
+            if (q.member_id >= 0xff00 && q.online_id == p.online_id)
+                PeersErase(q.member_id);
         }
         return;
     }
     if (name == "peer_deactivated") {
         std::string who = StrOf(ev, "OnlineId");
-        if (who.empty()) who = StrOf(ev, "PeerOnlineId");
-        if (!who.empty()) SignalingPeerDead(who);
+        if (who.empty())
+            who = StrOf(ev, "PeerOnlineId");
+        if (!who.empty())
+            SignalingPeerDead(who);
         return;
     }
     if (name == "room_closed") {
         std::lock_guard lk(g.mu);
         const auto room = static_cast<std::uint64_t>(IntOf(ev, "RoomId", 0));
-        if (room && room != g.room_id) return;
+        if (room && room != g.room_id)
+            return;
         const std::string reason = StrOf(ev, "Reason");
-        room_gone_locked(kEvRoomDestroyed, reason == "host_left" ? kCauseLeave : kCauseServerOperation, nullptr, 0,
+        room_gone_locked(kEvRoomDestroyed,
+                         reason == "host_left" ? kCauseLeave : kCauseServerOperation, nullptr, 0,
                          "room closed: " + reason);
         return;
     }
@@ -525,15 +598,18 @@ void on_server_event(const Json& ev) {
         std::lock_guard lk(g.mu);
         const auto room = static_cast<std::uint64_t>(IntOf(ev, "RoomId", 0));
         const auto mid = static_cast<std::uint16_t>(IntOf(ev, "MemberId", 0));
-        if (room != g.room_id || mid != g.member_id) return;
+        if (room != g.room_id || mid != g.member_id)
+            return;
         const std::vector<std::uint8_t> opt = b64_decode(StrOf(ev, "OptData"));
         room_gone_locked(kEvKickedOut, kCauseKickout, opt.data(), opt.size(), "kicked by the host");
         return;
     }
-    if (Trace()) Log("np: event %s ignored", name.c_str());
+    if (Trace())
+        Log("np: event %s ignored", name.c_str());
 }
 
-// ---- the imports -----------------------------------------------------------------------------------
+// ---- the imports
+// -----------------------------------------------------------------------------------
 
 s32 PS4_SYSV_ABI m2_initialize(const void*) {
     Log("sceNpMatching2Initialize");
@@ -547,9 +623,11 @@ s32 PS4_SYSV_ABI m2_terminate() {
 }
 // Bloodborne's two-argument form: (const CreateContextParam*, ctxId*).
 s32 PS4_SYSV_ABI m2_create_context(const void*, unsigned* ctx) {
-    if (!ctx) return kErrInvalidArg;
+    if (!ctx)
+        return kErrInvalidArg;
     std::lock_guard lk(g.mu);
-    if (!g.ctx_id) g.ctx_id = 1;
+    if (!g.ctx_id)
+        g.ctx_id = 1;
     *ctx = g.ctx_id;
     Log("sceNpMatching2CreateContext -> %u", g.ctx_id);
     return 0;
@@ -562,8 +640,10 @@ s32 PS4_SYSV_ABI m2_register_context_cb(void* fn, void* arg) {
 }
 s32 PS4_SYSV_ABI m2_context_start(unsigned ctx, unsigned) {
     std::lock_guard lk(g.mu);
-    if (ctx != g.ctx_id) return kErrContext;
-    if (g.started) return 0;
+    if (ctx != g.ctx_id)
+        return kErrContext;
+    if (g.started)
+        return 0;
     g.started = true;
     Log("sceNpMatching2ContextStart -> server %s", NpBase().c_str());
     SetSignalingGate();
@@ -578,7 +658,8 @@ s32 PS4_SYSV_ABI m2_context_start(unsigned ctx, unsigned) {
     DispatchAfter(0, Prio::Context, [] {
         Json reply;
         std::string err;
-        if (!ServerContextStart(reply, err)) Log("np: context_start failed: %s", err.c_str());
+        if (!ServerContextStart(reply, err))
+            Log("np: context_start failed: %s", err.c_str());
     });
     DispatchAfter(200, Prio::Context, [] {
         M2Call c;
@@ -605,14 +686,17 @@ s32 PS4_SYSV_ABI m2_destroy_context(unsigned) {
     return 0;
 }
 s32 PS4_SYSV_ABI m2_get_server_id(unsigned ctx, std::uint16_t* id) {
-    if (!id) return kErrInvalidArg;
-    if (ctx != g.ctx_id) return kErrContext;
+    if (!id)
+        return kErrInvalidArg;
+    if (ctx != g.ctx_id)
+        return kErrContext;
     *id = 1;
     return 0;
 }
 s32 PS4_SYSV_ABI m2_set_default_opt(unsigned, const RequestOptParam* opt) {
     std::lock_guard lk(g.mu);
-    if (opt) g.dflt = *opt;
+    if (opt)
+        g.dflt = *opt;
     return 0;
 }
 s32 PS4_SYSV_ABI m2_register_room_event_cb(unsigned, void* fn, void* arg) {
@@ -634,11 +718,14 @@ s32 PS4_SYSV_ABI m2_register_lobby_event_cb(unsigned, void* fn, void* arg) {
     return 0;
 }
 
-s32 PS4_SYSV_ABI m2_get_world_info_list(unsigned ctx, const void*, const RequestOptParam* opt, unsigned* req_out) {
+s32 PS4_SYSV_ABI m2_get_world_info_list(unsigned ctx, const void*, const RequestOptParam* opt,
+                                        unsigned* req_out) {
     std::lock_guard lk(g.mu);
-    if (ctx != g.ctx_id) return kErrContext;
+    if (ctx != g.ctx_id)
+        return kErrContext;
     const unsigned req = g.next_req++;
-    if (req_out) *req_out = req;
+    if (req_out)
+        *req_out = req;
     const RequestOptParam o = opt_or_default(opt);
     DispatchAfter(100, Prio::Request, [req, o] {
         M2Call c;
@@ -661,14 +748,17 @@ s32 PS4_SYSV_ABI m2_get_world_info_list(unsigned ctx, const void*, const Request
 }
 
 // CreateJoinRoomRequest: maxSlot u16 at +0.
-s32 PS4_SYSV_ABI m2_create_join_room(unsigned ctx, const std::uint8_t* reqp, const RequestOptParam* opt,
-                                     unsigned* req_out) {
+s32 PS4_SYSV_ABI m2_create_join_room(unsigned ctx, const std::uint8_t* reqp,
+                                     const RequestOptParam* opt, unsigned* req_out) {
     std::lock_guard lk(g.mu);
-    if (ctx != g.ctx_id) return kErrContext;
+    if (ctx != g.ctx_id)
+        return kErrContext;
     const unsigned req = g.next_req++;
-    if (req_out) *req_out = req;
+    if (req_out)
+        *req_out = req;
     std::uint16_t max_slot = 5; // the host, two cooperators, two invaders
-    if (reqp) std::memcpy(&max_slot, reqp, 2);
+    if (reqp)
+        std::memcpy(&max_slot, reqp, 2);
     const RequestOptParam o = opt_or_default(opt);
     Log("sceNpMatching2CreateJoinRoom req %u maxSlot %u", req, max_slot);
     DispatchAfter(0, Prio::Request, [req, o, max_slot] {
@@ -683,7 +773,8 @@ s32 PS4_SYSV_ABI m2_create_join_room(unsigned ctx, const std::uint8_t* reqp, con
             room = static_cast<std::uint64_t>(IntOf(reply, "RoomId", 0));
             sid = StrOf(reply, "SessionId");
         } else {
-            Log("np: create_room failed: %s", err.empty() ? StrOf(reply, "Message").c_str() : err.c_str());
+            Log("np: create_room failed: %s",
+                err.empty() ? StrOf(reply, "Message").c_str() : err.c_str());
             error = kErrConnection;
         }
         CreateJoinRoomResponse* resp = nullptr;
@@ -701,7 +792,8 @@ s32 PS4_SYSV_ABI m2_create_join_room(unsigned ctx, const std::uint8_t* reqp, con
                 PeersClear();
                 RoomSet(sid, g.member_id);
                 resp = build_room_response(room, g.member_id, g.member_id, max_slot);
-                Log("np: room %llu created, we are member %u", static_cast<unsigned long long>(room), g.member_id);
+                Log("np: room %llu created, we are member %u",
+                    static_cast<unsigned long long>(room), g.member_id);
             }
         }
         DispatchAfter(300, Prio::Request, [req, o, error, resp] {
@@ -716,13 +808,17 @@ s32 PS4_SYSV_ABI m2_create_join_room(unsigned ctx, const std::uint8_t* reqp, con
 }
 
 // JoinRoomRequest: roomId u64 at +0.
-s32 PS4_SYSV_ABI m2_join_room(unsigned ctx, const std::uint8_t* reqp, const RequestOptParam* opt, unsigned* req_out) {
+s32 PS4_SYSV_ABI m2_join_room(unsigned ctx, const std::uint8_t* reqp, const RequestOptParam* opt,
+                              unsigned* req_out) {
     std::lock_guard lk(g.mu);
-    if (ctx != g.ctx_id) return kErrContext;
+    if (ctx != g.ctx_id)
+        return kErrContext;
     const unsigned req = g.next_req++;
-    if (req_out) *req_out = req;
+    if (req_out)
+        *req_out = req;
     std::uint64_t room = 0;
-    if (reqp) std::memcpy(&room, reqp, 8);
+    if (reqp)
+        std::memcpy(&room, reqp, 8);
     const RequestOptParam o = opt_or_default(opt);
     Log("sceNpMatching2JoinRoom req %u room %llu", req, static_cast<unsigned long long>(room));
     g.joining_room = room;
@@ -731,13 +827,15 @@ s32 PS4_SYSV_ABI m2_join_room(unsigned ctx, const std::uint8_t* reqp, const Requ
         std::string err;
         int error = 0;
         if (!(ServerJoinRoom(room, reply, err) && IntOf(reply, "ResKind", -1) == 0)) {
-            Log("np: join_room failed: %s", err.empty() ? StrOf(reply, "Message").c_str() : err.c_str());
+            Log("np: join_room failed: %s",
+                err.empty() ? StrOf(reply, "Message").c_str() : err.c_str());
             error = kErrConnection;
         }
         CreateJoinRoomResponse* resp = nullptr;
         {
             std::lock_guard lk2(g.mu);
-            if (g.joining_room == room) g.joining_room = 0;
+            if (g.joining_room == room)
+                g.joining_room = 0;
             if (!error) {
                 g.session_id = StrOf(reply, "SessionId");
                 g.room_id = room;
@@ -749,14 +847,17 @@ s32 PS4_SYSV_ABI m2_join_room(unsigned ctx, const std::uint8_t* reqp, const Requ
                 g.room_since_ms = NowMs();
                 // The member list is the room (provisional entries stay for their connections).
                 for (const Peer& p : PeersAll()) {
-                    if (p.member_id < 0xff00) PeersErase(p.member_id);
+                    if (p.member_id < 0xff00)
+                        PeersErase(p.member_id);
                 }
-                if (const auto it = reply.find("Members"); it != reply.end()) PeersFromMembers(*it);
-                for (const Peer& p : PeersAll()) SignalingPeerKnown(p.member_id);
+                if (const auto it = reply.find("Members"); it != reply.end())
+                    PeersFromMembers(*it);
+                for (const Peer& p : PeersAll())
+                    SignalingPeerKnown(p.member_id);
                 RoomSet(g.session_id, g.member_id);
                 resp = build_room_response(room, g.member_id, g.owner_id, g.max_slot);
-                Log("np: joined room %llu as member %u with %zu peers", static_cast<unsigned long long>(room),
-                    g.member_id, room_peers().size());
+                Log("np: joined room %llu as member %u with %zu peers",
+                    static_cast<unsigned long long>(room), g.member_id, room_peers().size());
             }
         }
         DispatchAfter(300, Prio::Request, [req, o, error, resp] {
@@ -771,11 +872,14 @@ s32 PS4_SYSV_ABI m2_join_room(unsigned ctx, const std::uint8_t* reqp, const Requ
 }
 
 // The game calls this when its session is over: leave the server's room now, 0x103 at +300 ms.
-s32 PS4_SYSV_ABI m2_leave_room(unsigned ctx, const void*, const RequestOptParam* opt, unsigned* req_out) {
+s32 PS4_SYSV_ABI m2_leave_room(unsigned ctx, const void*, const RequestOptParam* opt,
+                               unsigned* req_out) {
     std::lock_guard lk(g.mu);
-    if (ctx != g.ctx_id) return kErrContext;
+    if (ctx != g.ctx_id)
+        return kErrContext;
     const unsigned req = g.next_req++;
-    if (req_out) *req_out = req;
+    if (req_out)
+        *req_out = req;
     Log("sceNpMatching2LeaveRoom req %u", req);
     g.leave_pending = true;
     g.leave_req = req;
@@ -785,37 +889,51 @@ s32 PS4_SYSV_ABI m2_leave_room(unsigned ctx, const void*, const RequestOptParam*
 }
 
 // (ctx, roomId, memberId, status*, SceNetInAddr*, SceInPort_t*)
-s32 PS4_SYSV_ABI m2_signaling_get_connection_status(unsigned ctx, std::uint64_t, std::uint16_t member, int* status,
+s32 PS4_SYSV_ABI m2_signaling_get_connection_status(unsigned ctx, std::uint64_t,
+                                                    std::uint16_t member, int* status,
                                                     std::uint32_t* addr, std::uint16_t* port) {
-    if (ctx != g.ctx_id) return kErrContext;
+    if (ctx != g.ctx_id)
+        return kErrContext;
     Peer p;
     const bool known = PeersGet(member, &p) && p.addr != 0;
-    if (status) *status = known ? 2 : 0;
-    if (addr) *addr = known ? p.addr : 0;
-    if (port) *port = known ? static_cast<std::uint16_t>((p.port << 8) | (p.port >> 8)) : 0;
+    if (status)
+        *status = known ? 2 : 0;
+    if (addr)
+        *addr = known ? p.addr : 0;
+    if (port)
+        *port = known ? static_cast<std::uint16_t>((p.port << 8) | (p.port >> 8)) : 0;
     return 0;
 }
 
 // Optional Matching2 operations without a corresponding THD session-service endpoint must fail
 // through their asynchronous callback. They must not report a successful room mutation.
-s32 answer_request(unsigned ctx, const RequestOptParam* opt, unsigned* req_out, std::uint16_t event, int error,
-                   const char* what) {
+s32 answer_request(unsigned ctx, const RequestOptParam* opt, unsigned* req_out, std::uint16_t event,
+                   int error, const char* what) {
     std::lock_guard lk(g.mu);
-    if (ctx != g.ctx_id) return kErrContext;
+    if (ctx != g.ctx_id)
+        return kErrContext;
     const unsigned req = g.next_req++;
-    if (req_out) *req_out = req;
+    if (req_out)
+        *req_out = req;
     const RequestOptParam o = opt_or_default(opt);
-    if (Trace()) Log("sceNpMatching2%s req %u: answered here", what, req);
-    DispatchAfter(100, Prio::Request, [o, req, event, error] { fire_request(o.cbFunc, o.cbFuncArg, req, event, error, nullptr); });
+    if (Trace())
+        Log("sceNpMatching2%s req %u: answered here", what, req);
+    DispatchAfter(100, Prio::Request, [o, req, event, error] {
+        fire_request(o.cbFunc, o.cbFuncArg, req, event, error, nullptr);
+    });
     return 0;
 }
 
-s32 PS4_SYSV_ABI m2_kickout(unsigned ctx, const KickoutRequest* rq, const RequestOptParam* opt, unsigned* req_out) {
+s32 PS4_SYSV_ABI m2_kickout(unsigned ctx, const KickoutRequest* rq, const RequestOptParam* opt,
+                            unsigned* req_out) {
     std::lock_guard lk(g.mu);
-    if (ctx != g.ctx_id) return kErrContext;
-    if (!rq) return kErrInvalidArg;
+    if (ctx != g.ctx_id)
+        return kErrContext;
+    if (!rq)
+        return kErrInvalidArg;
     const unsigned req = g.next_req++;
-    if (req_out) *req_out = req;
+    if (req_out)
+        *req_out = req;
     const RequestOptParam o = opt_or_default(opt);
     const KickoutRequest r = *rq;
     Log("sceNpMatching2KickoutRoomMember req %u member %u", req, r.memberId);
@@ -823,44 +941,59 @@ s32 PS4_SYSV_ABI m2_kickout(unsigned ctx, const KickoutRequest* rq, const Reques
     const int me = g.member_id;
     DispatchAfter(0, Prio::Request, [o, req, r, sid, me] {
         std::string err;
-        const std::size_t n = std::min<std::size_t>(static_cast<std::size_t>(r.optDataLen), sizeof(r.optData));
+        const std::size_t n =
+            std::min<std::size_t>(static_cast<std::size_t>(r.optDataLen), sizeof(r.optData));
         if (sid.empty() || !ServerKickMember(sid, r.memberId, me, r.optData, n, err)) {
             // Without the server the room hears it here.
-            Json ev = {{"Name", "room_member_left"}, {"MemberId", static_cast<int>(r.memberId)}, {"Reason", "kicked"}};
+            Json ev = {{"Name", "room_member_left"},
+                       {"MemberId", static_cast<int>(r.memberId)},
+                       {"Reason", "kicked"}};
             {
                 std::lock_guard lk2(g.mu);
                 ev["RoomId"] = static_cast<long long>(g.room_id);
             }
             on_server_event(ev);
         }
-        DispatchAfter(100, Prio::Request, [o, req] { fire_request(o.cbFunc, o.cbFuncArg, req, kEvKickoutRoomMember, 0, nullptr); });
+        DispatchAfter(100, Prio::Request, [o, req] {
+            fire_request(o.cbFunc, o.cbFuncArg, req, kEvKickoutRoomMember, 0, nullptr);
+        });
     });
     return 0;
 }
-s32 PS4_SYSV_ABI m2_grant_room_owner(unsigned ctx, const void*, const RequestOptParam* opt, unsigned* req_out) {
-    return answer_request(ctx, opt, req_out, kEvGrantRoomOwner, kErrServerNotAvailable, "GrantRoomOwner");
+s32 PS4_SYSV_ABI m2_grant_room_owner(unsigned ctx, const void*, const RequestOptParam* opt,
+                                     unsigned* req_out) {
+    return answer_request(ctx, opt, req_out, kEvGrantRoomOwner, kErrServerNotAvailable,
+                          "GrantRoomOwner");
 }
-s32 PS4_SYSV_ABI m2_set_room_data_internal(unsigned ctx, const void*, const RequestOptParam* opt, unsigned* req_out) {
-    return answer_request(ctx, opt, req_out, kEvSetRoomDataInternal, kErrServerNotAvailable, "SetRoomDataInternal");
+s32 PS4_SYSV_ABI m2_set_room_data_internal(unsigned ctx, const void*, const RequestOptParam* opt,
+                                           unsigned* req_out) {
+    return answer_request(ctx, opt, req_out, kEvSetRoomDataInternal, kErrServerNotAvailable,
+                          "SetRoomDataInternal");
 }
-s32 PS4_SYSV_ABI m2_set_room_data_external(unsigned ctx, const void*, const RequestOptParam* opt, unsigned* req_out) {
-    return answer_request(ctx, opt, req_out, kEvSetRoomDataExternal, kErrServerNotAvailable, "SetRoomDataExternal");
+s32 PS4_SYSV_ABI m2_set_room_data_external(unsigned ctx, const void*, const RequestOptParam* opt,
+                                           unsigned* req_out) {
+    return answer_request(ctx, opt, req_out, kEvSetRoomDataExternal, kErrServerNotAvailable,
+                          "SetRoomDataExternal");
 }
-s32 PS4_SYSV_ABI m2_set_room_member_data_internal(unsigned ctx, const void*, const RequestOptParam* opt,
-                                                  unsigned* req_out) {
-    return answer_request(ctx, opt, req_out, kEvSetRoomMemberDataInternal, kErrServerNotAvailable, "SetRoomMemberDataInternal");
+s32 PS4_SYSV_ABI m2_set_room_member_data_internal(unsigned ctx, const void*,
+                                                  const RequestOptParam* opt, unsigned* req_out) {
+    return answer_request(ctx, opt, req_out, kEvSetRoomMemberDataInternal, kErrServerNotAvailable,
+                          "SetRoomMemberDataInternal");
 }
 // No room list: summons go through the game's own sign server. An error reads as nothing found.
-s32 PS4_SYSV_ABI m2_search_room(unsigned ctx, const void*, const RequestOptParam* opt, unsigned* req_out) {
+s32 PS4_SYSV_ABI m2_search_room(unsigned ctx, const void*, const RequestOptParam* opt,
+                                unsigned* req_out) {
     return answer_request(ctx, opt, req_out, kEvSearchRoom, kErrServerNotAvailable, "SearchRoom");
 }
 // The round trip through the relay, from the keepalive's STUN exchange.
-s32 PS4_SYSV_ABI m2_signaling_get_ping_info(unsigned ctx, const std::uint64_t* rq, const RequestOptParam* opt,
-                                            unsigned* req_out) {
+s32 PS4_SYSV_ABI m2_signaling_get_ping_info(unsigned ctx, const std::uint64_t* rq,
+                                            const RequestOptParam* opt, unsigned* req_out) {
     std::lock_guard lk(g.mu);
-    if (ctx != g.ctx_id) return kErrContext;
+    if (ctx != g.ctx_id)
+        return kErrContext;
     const unsigned req = g.next_req++;
-    if (req_out) *req_out = req;
+    if (req_out)
+        *req_out = req;
     const RequestOptParam o = opt_or_default(opt);
     auto* resp = Hold<SignalingGetPingInfoResponse>();
     resp->serverId = 1;
@@ -868,7 +1001,9 @@ s32 PS4_SYSV_ABI m2_signaling_get_ping_info(unsigned ctx, const std::uint64_t* r
     resp->roomId = rq ? *rq : g.room_id;
     const int rtt = StunRttUs();
     resp->rtt = static_cast<std::uint32_t>(rtt > 0 ? 2 * rtt : 60000);
-    DispatchAfter(50, Prio::Request, [o, req, resp] { fire_request(o.cbFunc, o.cbFuncArg, req, kEvSignalingGetPingInfo, 0, resp); });
+    DispatchAfter(50, Prio::Request, [o, req, resp] {
+        fire_request(o.cbFunc, o.cbFuncArg, req, kEvSignalingGetPingInfo, 0, resp);
+    });
     return 0;
 }
 // THD has no lobby service. Return an explicit unsupported error rather than a fake success.

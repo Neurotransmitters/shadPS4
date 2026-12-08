@@ -47,7 +47,6 @@
 #include "core/libraries/np/np_common.h"
 #include "core/libraries/np/np_entitlement_access.h"
 #include "core/libraries/np/np_manager.h"
-#include "core/libraries/np/thd/thd.h"
 #include "core/libraries/np/np_matching2/np_matching2.h"
 #include "core/libraries/np/np_partner.h"
 #include "core/libraries/np/np_party.h"
@@ -60,9 +59,12 @@
 #include "core/libraries/np/np_utility/np_utility.h"
 #include "core/libraries/np/np_web_api/np_web_api.h"
 #include "core/libraries/np/np_web_api2/np_web_api2.h"
+#include "core/libraries/np/thd/thd.h"
 #include "core/libraries/pad/pad.h"
 #include "core/libraries/playgo/playgo.h"
 #include "core/libraries/playgo/playgo_dialog.h"
+ '[' 1 = 1 ']'
+ exit 1
 #include "core/libraries/random/random.h"
 #include "core/libraries/razor_cpu/razor_cpu.h"
 #include "core/libraries/remote_play/remoteplay.h"
