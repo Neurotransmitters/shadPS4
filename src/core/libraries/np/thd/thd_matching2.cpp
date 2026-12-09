@@ -1018,7 +1018,7 @@ s32 PS4_SYSV_ABI m2_unused(unsigned, const void*, const RequestOptParam*, unsign
 
 } // namespace
 
-void Matching2TransportUp(const std::string& online_id) {
+void Matching2TransportUp(const std::string& online_id, std::uint64_t transport_epoch) {
     void* callback = nullptr;
     void* argument = nullptr;
     unsigned context = 0;
@@ -1035,7 +1035,8 @@ void Matching2TransportUp(const std::string& online_id) {
             }
         }
         if (!member || g.m2_established.count(member) ||
-            SignalingTransportStatus(online_id) != 2)
+            SignalingTransportStatus(online_id) != 2 ||
+            SignalingTransportEpoch(online_id) != transport_epoch)
             return;
         g.m2_established.insert(member);
         g.m2_dead_sent.erase(member);
