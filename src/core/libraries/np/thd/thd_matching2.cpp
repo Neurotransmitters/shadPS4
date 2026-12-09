@@ -1111,11 +1111,12 @@ void Matching2PeerClosed(const std::string& online_id) {
     });
 }
 
-void Matching2TransportDead(const std::string& online_id, int error) {
+void Matching2TransportDead(const std::string& online_id, int error,
+                            std::uint64_t transport_epoch) {
     std::uint16_t member = 0;
     {
         std::lock_guard lk(g.mu);
-        if (!g.in_room)
+        if (!g.in_room || SignalingTransportEpoch(online_id) != transport_epoch)
             return;
         for (const Peer& p : room_peers()) {
             if (p.online_id == online_id) {
