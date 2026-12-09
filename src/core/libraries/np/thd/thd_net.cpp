@@ -534,6 +534,25 @@ void p2p_reader(std::shared_ptr<UdpPort> port) {
             n -= 4;
             sa.sin_port = bswap16(from_vport);
         }
+        // BBHOST signaling is a raw datagram on this same UDP port. Strip the relay
+        // envelope above, then dispatch it before attempting to parse a PS4 P2P vport header.
+        constexpr std::uint8_t kSignalMagic[4] = {0xfe, 'b', 'b', 's'};
+        if (n >= static_cast<ssize_type>(sizeof(kSignalMagic)) &&
+            std::memcmp(buf, kSignalMagic, sizeof(kSignalMagic)) == 0) {
+            {
+                std::lock_guard lk(port->mu);
+                port->heard[source_key(sa.sin_addr.s_addr, sa.sin_port)] =
+                    std::chrono::steady_clock::now();
+            }
+            std::vector<std::uint8_t> packet(buf, buf + n);
+            const std::uint32_t peer_addr = sa.sin_addr.s_addr;
+            const std::uint16_t peer_port = bswap16(sa.sin_port); // host order
+            DispatchAfter(0, Prio::Signaling,
+                          [packet = std::move(packet), peer_addr, peer_port] {
+                              SignalingControl(packet.data(), packet.size(), peer_addr, peer_port);
+                          });
+            continue;
+        }
         std::uint16_t src = 0, dst = 0;
         const std::size_t hdr = p2p_header(buf, static_cast<std::size_t>(n), &src, &dst);
         if (!hdr) {
@@ -1314,6 +1333,49 @@ bool P2pStun(const char* host, std::uint16_t sport, int timeout_ms, std::uint32_
                 Log("net: relay off (%s:%u offers none)", host, sport);
         }
     }
+    return true;
+}
+
+// BBHOST signaling shares the existing P2P UDP socket and relay, but is not a game
+// datagram: it must never receive the PS4 vport header added by dgram_send().
+bool P2pSignalSendTo(std::uint32_t addr, std::uint16_t port_host, const void* data, std::size_t len) {
+    if (!addr || !port_host || !data || len == 0 || len > 2048)
+        return false;
+    std::lock_guard lk(g_net_mu);
+    std::shared_ptr<UdpPort> port;
+    if (!g_p2p_ports.empty())
+        port = g_p2p_ports.begin()->second;
+    else
+        port = p2p_port_open(static_cast<std::uint16_t>(P2pPort()));
+    if (!port || !sock_ok(port->fd))
+        return false;
+
+    sockaddr_in target{};
+    target.sin_family = AF_INET;
+    target.sin_addr.s_addr = addr;
+    target.sin_port = bswap16(port_host);
+
+    ssize_type sent = -1;
+    std::uint8_t token[kStunTokenLen];
+    sockaddr_in relay_sa{};
+    if (relay_target(addr, target.sin_port, token, &relay_sa)) {
+        std::uint8_t frame[2048 + kRelayHeader];
+        frame[0] = kRelayMagic;
+        frame[1] = kRelayToServer;
+        std::memcpy(frame + 2, token, kStunTokenLen);
+        std::memcpy(frame + 10, &target.sin_port, sizeof(target.sin_port));
+        std::memcpy(frame + kRelayHeader, data, len);
+        sent = sock_sendto(port->fd, frame, kRelayHeader + len, true, &relay_sa);
+    } else {
+        sent = sock_sendto(port->fd, data, len, true, &target);
+    }
+    if (sent < 0 || static_cast<std::size_t>(sent) !=
+                        len + (relay_target(addr, target.sin_port, token, &relay_sa) ? kRelayHeader : 0)) {
+        Log("net: signaling send to %u:%u failed (%d)", addr, port_host, sock_errno());
+        return false;
+    }
+    if (Trace())
+        Log("net: signaling raw send to %u:%u: %zu bytes", addr, port_host, len);
     return true;
 }
 
