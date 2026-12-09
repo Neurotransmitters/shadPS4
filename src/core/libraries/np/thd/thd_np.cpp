@@ -146,7 +146,7 @@ void send_control_locked(Transport& t, SignalKind kind,
     if (!t.addr || !t.port)
         return;
     std::uint8_t packet[kBbhostSignalPacketLen]{};
-    std::memcpy(packet, kBbhostSignalMagic, sizeof(kSignalMagic));
+    std::memcpy(packet, kBbhostSignalMagic, sizeof(kBbhostSignalMagic));
     packet[4] = static_cast<std::uint8_t>(kind);
     packet[5] = static_cast<std::uint8_t>(reason);
     const std::string me = OnlineId();
@@ -864,7 +864,7 @@ bool SignalingMatching2Stop(const std::string& online_id) {
 void SignalingControl(const std::uint8_t* data, std::size_t len, std::uint32_t addr,
                       std::uint16_t port) {
     if (!data || len < kSignalPacketLen ||
-        std::memcmp(data, kSignalMagic, sizeof(kSignalMagic)) != 0)
+        std::memcmp(data, kBbhostSignalMagic, sizeof(kBbhostSignalMagic)) != 0)
         return;
     char from_buf[kSignalIdLen + 1]{};
     char to_buf[kSignalIdLen + 1]{};
