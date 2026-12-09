@@ -69,7 +69,8 @@ bool PeersGet(std::uint16_t id, Peer* out) {
 }
 bool PeersFindOnline(const std::string& id, Peer* out) {
     std::lock_guard lk(g_test_mu);
-    for (const auto& [member, peer] : g_peers) {
+    for (const auto& entry : g_peers) {
+        const Peer& peer = entry.second;
         if (peer.online_id == id) {
             if (out) *out = peer;
             return true;
@@ -91,7 +92,7 @@ void PeersErase(std::uint16_t id) {
 std::vector<Peer> PeersAll() {
     std::lock_guard lk(g_test_mu);
     std::vector<Peer> result;
-    for (const auto& [id, peer] : g_peers) result.push_back(peer);
+    for (const auto& entry : g_peers) result.push_back(entry.second);
     return result;
 }
 int PeersFromMembers(const Json& members) {
