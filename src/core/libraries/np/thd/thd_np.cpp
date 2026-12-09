@@ -437,7 +437,7 @@ s32 PS4_SYSV_ABI sig_activate(unsigned ctx, const void* npid, unsigned* conn_out
         return kSigErrInvalidArg;
     unsigned id = 0;
     std::uint64_t epoch = 1;
-    bool already_established = false;
+    bool queue_activation = false;
     {
         std::lock_guard lk(g_sig_mu);
         if (!g_sig_ctx.count(ctx))
@@ -453,23 +453,27 @@ s32 PS4_SYSV_ABI sig_activate(unsigned ctx, const void* npid, unsigned* conn_out
             c.locally_activated = true;
             c.start_handshake = t.state != TransportState::Established;
             g_conn[id] = c;
+            queue_activation = true;
         } else {
             Conn& c = g_conn[id];
+            const bool was_locally_activated = c.locally_activated;
             c.locally_activated = true;
-            c.start_handshake = t.state != TransportState::Established;
-            c.established_fired = false;
-            c.active_fired = false;
-            ++c.epoch;
+            if (!was_locally_activated) {
+                c.start_handshake = t.state != TransportState::Established;
+                c.established_fired = false;
+                c.active_fired = false;
+                ++c.epoch;
+                queue_activation = true;
+            }
         }
-        Conn& c = g_conn[id];
-        epoch = c.epoch;
-        already_established = t.state == TransportState::Established;
-        if (already_established)
+        epoch = g_conn[id].epoch;
+        if (t.state == TransportState::Established)
             establish_locked(t, false);
     }
     *conn_out = id;
     Log("sceNpSignalingActivateConnection %s -> conn %u", peer.c_str(), id);
-    DispatchAfter(0, Prio::Signaling, [id, epoch] { activation(id, epoch); });
+    if (queue_activation)
+        DispatchAfter(0, Prio::Signaling, [id, epoch] { activation(id, epoch); });
     return 0;
 }
 s32 PS4_SYSV_ABI sig_deactivate(unsigned ctx, unsigned conn) {
