@@ -20,6 +20,7 @@
 #include <unistd.h>
 #endif
 
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
@@ -29,6 +30,7 @@
 #include <deque>
 #include <map>
 #include <memory>
+#include <limits>
 #include <mutex>
 #include <random>
 #include <string>
@@ -494,6 +496,55 @@ std::unordered_map<int, std::unique_ptr<NetEpoll>> g_epolls;
 std::unordered_map<int, std::pair<void*, void*>> g_ctl_cbs;
 int g_ctl_next = 1;
 
+constexpr std::size_t kMaxDatagram = 65507;
+constexpr std::size_t kP2pSplitPayload = 1200;
+
+bool p2p_split_wanted(bool p2p, const void* bytes, std::size_t len, bool fits,
+                      std::uint32_t addr) {
+    const auto* octets = reinterpret_cast<const std::uint8_t*>(&addr);
+    const bool loopback = octets[0] == 127;
+    return p2p && bytes && len > kP2pSplitPayload && fits && !loopback;
+}
+
+// Bloodborne's P2P payload is a sequence of [kind][big-endian length][payload] chunks.
+// Return false for malformed/non-chunk data; callers then preserve it as one datagram.
+bool p2p_piece_ends(const std::uint8_t* data, std::size_t len,
+                    std::vector<std::size_t>& ends) {
+    ends.clear();
+    std::size_t at = 0;
+    std::size_t start = 0;
+    while (at < len) {
+        if (len - at < 3 || data[at] > 3) {
+            ends.clear();
+            return false;
+        }
+        const std::size_t chunk_len =
+            3 + (static_cast<std::size_t>(data[at + 1]) << 8) + data[at + 2];
+        if (chunk_len > len - at) {
+            ends.clear();
+            return false;
+        }
+        if (at > start && at + chunk_len - start > kP2pSplitPayload) {
+            ends.push_back(at);
+            start = at;
+        }
+        at += chunk_len;
+    }
+    if (at != start)
+        ends.push_back(len);
+    return !ends.empty();
+}
+
+std::size_t p2p_largest_piece(const std::vector<std::size_t>& ends) {
+    std::size_t largest = 0;
+    std::size_t begin = 0;
+    for (const std::size_t end : ends) {
+        largest = std::max(largest, end - begin);
+        begin = end;
+    }
+    return largest;
+}
+
 std::size_t p2p_header(const std::uint8_t* d, std::size_t n, std::uint16_t* src,
                        std::uint16_t* dst) {
     if (n < 4 || d[0] != kP2pMagic)
@@ -517,7 +568,7 @@ std::size_t p2p_header(const std::uint8_t* d, std::size_t n, std::uint16_t* src,
 }
 
 void p2p_reader(std::shared_ptr<UdpPort> port) {
-    std::uint8_t buf[2048];
+    std::uint8_t buf[kMaxDatagram + kRelayHeader];
     int logs = 0;
     while (!port->stop.load(std::memory_order_relaxed)) {
         if (sock_poll(port->fd, POLLIN, 200) <= 0)
@@ -750,62 +801,107 @@ int dgram_send(int s, const void* buf, std::uint64_t len, int flags, const SceSo
     const sockfd_t fd = sock.port ? sock.port->fd : sock.fd;
     if (!sock_ok(fd))
         return static_cast<int>(len);
-    if (!to)
+    if (!to || len > static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()))
         return net_err(EINVAL);
-    std::uint8_t pkt[2048];
-    std::size_t hdr = 0;
+
     const std::uint16_t dst_vport = bswap16(to->vport);
+    std::uint8_t header[6]{};
+    std::size_t hdr = 0;
     if (sock.p2p) {
-        pkt[0] = kP2pMagic;
+        header[0] = kP2pMagic;
         if (sock.vport < 256 && dst_vport < 256) {
-            pkt[1] = kP2pFlagP2p | kP2pFlagByteVports | kP2pType;
-            pkt[2] = static_cast<std::uint8_t>(sock.vport);
-            pkt[3] = static_cast<std::uint8_t>(dst_vport);
+            header[1] = kP2pFlagP2p | kP2pFlagByteVports | kP2pType;
+            header[2] = static_cast<std::uint8_t>(sock.vport);
+            header[3] = static_cast<std::uint8_t>(dst_vport);
             hdr = 4;
         } else {
-            pkt[1] = kP2pFlagP2p | kP2pType;
-            pkt[2] = static_cast<std::uint8_t>(sock.vport >> 8);
-            pkt[3] = static_cast<std::uint8_t>(sock.vport);
-            pkt[4] = static_cast<std::uint8_t>(dst_vport >> 8);
-            pkt[5] = static_cast<std::uint8_t>(dst_vport);
+            header[1] = kP2pFlagP2p | kP2pType;
+            header[2] = static_cast<std::uint8_t>(sock.vport >> 8);
+            header[3] = static_cast<std::uint8_t>(sock.vport);
+            header[4] = static_cast<std::uint8_t>(dst_vport >> 8);
+            header[5] = static_cast<std::uint8_t>(dst_vport);
             hdr = 6;
         }
     }
-    if (hdr + len > sizeof(pkt))
-        return net_err(EMSGSIZE);
-    if (buf && len)
-        std::memcpy(pkt + hdr, buf, static_cast<std::size_t>(len));
+
     sockaddr_in sa{};
     sa.sin_family = AF_INET;
     sa.sin_port = to->port;
     sa.sin_addr.s_addr = to->addr;
     const bool dontwait = sock.nonblock || (flags & 0x80);
-    ssize_type n;
-    std::uint8_t token[kStunTokenLen];
+    std::uint8_t token[kStunTokenLen]{};
     sockaddr_in stun_sa{};
-    if (sock.p2p && relay_target(to->addr, to->port, token, &stun_sa)) {
-        std::uint8_t frame[sizeof(pkt) + kRelayHeader];
-        frame[0] = kRelayMagic;
-        frame[1] = kRelayToServer;
-        std::memcpy(frame + 2, token, kStunTokenLen);
-        std::memcpy(frame + 10, &to->port, 2); // network order is the frame's big-endian
-        std::memcpy(frame + kRelayHeader, pkt, hdr + static_cast<std::size_t>(len));
-        n = sock_sendto(fd, frame, kRelayHeader + hdr + static_cast<std::size_t>(len), dontwait,
-                        &stun_sa);
-        if (n >= 0)
-            n -= static_cast<ssize_type>(kRelayHeader);
-    } else {
-        n = sock_sendto(fd, pkt, hdr + static_cast<std::size_t>(len), dontwait, &sa);
+    const bool relayed = sock.p2p && relay_target(to->addr, to->port, token, &stun_sa);
+    const std::size_t lead = relayed ? kRelayHeader : 0;
+    const auto* bytes = static_cast<const std::uint8_t*>(buf);
+    const std::size_t payload_len = static_cast<std::size_t>(len);
+    const bool fits = payload_len <= kMaxDatagram - hdr;
+
+    thread_local std::vector<std::size_t> ends;
+    ends.clear();
+    if (p2p_split_wanted(sock.p2p, bytes, payload_len, fits, to->addr))
+        p2p_piece_ends(bytes, payload_len, ends);
+    if (ends.empty())
+        ends.push_back(payload_len);
+
+    const std::size_t largest = p2p_largest_piece(ends);
+    if (!fits || lead + hdr + largest > kMaxDatagram) {
+        static std::atomic<bool> told{false};
+        if (!told.exchange(true)) {
+            Log("net: a %llu-byte datagram is larger than %zu B with its headers and was not sent",
+                static_cast<unsigned long long>(len), kMaxDatagram);
+        }
+        g_net_errno = to_freebsd(EMSGSIZE);
+        return net_err(EMSGSIZE);
     }
+
+    // Rebuild each piece independently: relay and P2P headers precede every piece.
+    thread_local std::vector<std::uint8_t> packet(kRelayHeader + kMaxDatagram);
+    ssize_type n = -1;
+    int err = 0;
+    std::size_t sent = 0;
+    std::size_t begin = 0;
+    for (const std::size_t piece_end : ends) {
+        const std::size_t piece_len = piece_end - begin;
+        std::size_t at = 0;
+        if (relayed) {
+            packet[0] = kRelayMagic;
+            packet[1] = kRelayToServer;
+            std::memcpy(packet.data() + 2, token, kStunTokenLen);
+            std::memcpy(packet.data() + 10, &to->port, 2);
+            at = kRelayHeader;
+        }
+        if (hdr) {
+            std::memcpy(packet.data() + at, header, hdr);
+            at += hdr;
+        }
+        if (bytes && piece_len) {
+            std::memcpy(packet.data() + at, bytes + begin, piece_len);
+            at += piece_len;
+        }
+        n = sock_sendto(fd, packet.data(), at, dontwait, relayed ? &stun_sa : &sa);
+        if (n < 0) {
+            err = sock_errno();
+            break;
+        }
+        ++sent;
+        begin = piece_end;
+    }
+
     static int logs = 0;
     if (trace_now(logs)) {
         char ip[32];
         write_ipv4(ip, sizeof(ip), to->addr);
-        Log("net: send %d -> %s:%u vport %u->%u: %llu bytes -> %lld", s, ip, bswap16(to->port),
-            sock.vport, dst_vport, static_cast<unsigned long long>(len), static_cast<long long>(n));
+        Log("net: send %d -> %s:%u vport %u->%u: %llu bytes in %zu of %zu datagrams -> %lld",
+            s, ip, bswap16(to->port), sock.vport, dst_vport,
+            static_cast<unsigned long long>(len), sent, ends.size(), static_cast<long long>(n));
     }
-    if (n < 0)
-        return sock_errno() == EAGAIN ? net_again() : net_fail();
+    if (!sent) {
+        if (err == EAGAIN)
+            return net_again();
+        g_net_errno = to_freebsd(err);
+        return net_err(err);
+    }
     return static_cast<int>(len);
 }
 
