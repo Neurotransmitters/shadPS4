@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/thd-integration
+      - feature/thd-mp-adapter
   pull_request:
     branches:
       - main

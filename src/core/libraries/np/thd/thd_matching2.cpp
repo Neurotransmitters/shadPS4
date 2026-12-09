@@ -9,8 +9,10 @@
 #include <atomic>
 #include <cstddef>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <vector>
 
 #include "core/libraries/libs.h"
@@ -136,6 +138,14 @@ struct Held {
     std::vector<std::uint8_t> bytes;
 };
 
+struct DeadOnClose {
+    std::uint64_t room = 0;
+    std::uint16_t member = 0;
+    unsigned context = 0;
+    void* callback = nullptr;
+    void* argument = nullptr;
+};
+
 struct M2 {
     std::mutex mu;
     unsigned ctx_id = 0;
@@ -155,6 +165,8 @@ struct M2 {
     bool leave_pending = false;
     unsigned leave_req = 0;
     RequestOptParam leave_opt{};
+    std::set<std::uint16_t> m2_established, m2_dead_sent;
+    std::map<std::string, DeadOnClose> dead_on_close;
     std::vector<std::unique_ptr<Held>> held;
 };
 M2 g;
@@ -245,17 +257,6 @@ std::vector<Peer> room_peers() {
     return v;
 }
 
-// ESTABLISHED for every member, self included, before the game's signaling poll.
-void schedule_established_for_all(int delay_ms) {
-    std::vector<std::uint16_t> ids;
-    for (const Peer& p : room_peers())
-        ids.push_back(p.member_id);
-    ids.push_back(g.member_id);
-    DispatchAfter(delay_ms, Prio::Signaling, [ids] {
-        for (std::uint16_t m : ids)
-            fire_signaling(m, kEvSignalingEstablished, 0);
-    });
-}
 // DEAD for each member first, then the room event.
 void schedule_dead(const std::vector<std::uint16_t>& ids, int error, std::uint64_t room_id,
                    int delay_ms) {
@@ -346,13 +347,15 @@ void forget_room_locked() {
     g.room_id = 0;
     g.owner_id = 0;
     g.max_slot = 0;
+    g.m2_established.clear();
+    g.m2_dead_sent.clear();
     PeersClear();
     RoomClear();
     SignalingReset();
 }
 
-// Our LeaveRoom (or the context going away): out of the server's room, DEAD for every member,
-// then 0x103 at +300 ms.
+// Our LeaveRoom (or the context going away): out of the server's room, DEAD immediately for
+// members without live signaling connections, otherwise after the final connection closes.
 void end_session_locked(const char* why) {
     if (!g.in_room && !g.leave_pending)
         return;
@@ -363,8 +366,14 @@ void end_session_locked(const char* why) {
         ServerLeaveRoom(g.session_id, g.member_id, reply, err);
     }
     std::vector<std::uint16_t> ids;
-    for (const Peer& p : room_peers())
-        ids.push_back(p.member_id);
+    for (const Peer& p : room_peers()) {
+        if (SignalingMatching2Stop(p.online_id)) {
+            g.dead_on_close[p.online_id] =
+                DeadOnClose{g.room_id, p.member_id, g.ctx_id, g.sig_cb, g.sig_arg};
+        } else {
+            ids.push_back(p.member_id);
+        }
+    }
     schedule_dead(ids, kErrTerminatedByMyself, g.room_id, 0);
     if (g.leave_pending) {
         const unsigned req = g.leave_req;
@@ -391,6 +400,7 @@ void room_gone_locked(std::uint16_t event, std::uint8_t cause, const std::uint8_
         ids.push_back(p.member_id);
         SignalingPeerDead(p.online_id);
     }
+    // This room is about to be forgotten, so deliver its member DEAD events before clearing it.
     schedule_dead(ids, kErrTerminatedByPeer, room, 0);
     RoomUpdateInfo* info = build_room_update(cause, opt, opt_len);
     DispatchAfter(100, Prio::RoomEvent, [event, info, room] {
@@ -523,6 +533,7 @@ void on_server_event(const Json& ev) {
         if (!PeersGet(mid, &p))
             return;
         SignalingPeerKnown(p.member_id);
+        SignalingMatching2Connect(p.online_id);
         if (already)
             return; // the address is news, the member is not
         Log("np: member %u (%s) joined room %llu", p.member_id, p.online_id.c_str(),
@@ -534,10 +545,6 @@ void on_server_event(const Json& ev) {
                 c = room_event_call(kEvMemberJoined, build_member_update(p, 0));
             }
             c.run();
-        });
-        DispatchAfter(800, Prio::Signaling, [mid] {
-            fire_signaling(mid, kEvSignalingEstablished, 0);
-            fire_signaling(g.member_id, kEvSignalingEstablished, 0);
         });
         return;
     }
@@ -557,8 +564,7 @@ void on_server_event(const Json& ev) {
                                        ? kCauseLeave
                                        : kCauseMemberDisappeared;
         Log("np: member %u (%s) left (%s)", mid, p.online_id.c_str(), reason.c_str());
-        // DEAD for that member, then MEMBER_LEFT; the room stays ours.
-        schedule_dead({mid}, kErrTerminatedByPeer, g.room_id, 0);
+        // The transport manager delivers Matching2 DEAD for this peer.
         DispatchAfter(100, Prio::RoomEvent, [p, cause] {
             M2Call c;
             {
@@ -799,10 +805,6 @@ s32 PS4_SYSV_ABI m2_create_join_room(unsigned ctx, const std::uint8_t* reqp,
         DispatchAfter(300, Prio::Request, [req, o, error, resp] {
             fire_request(o.cbFunc, o.cbFuncArg, req, kEvCreateJoinRoom, error, resp);
         });
-        if (!error) {
-            std::lock_guard lk2(g.mu);
-            schedule_established_for_all(800);
-        }
     });
     return 0;
 }
@@ -864,8 +866,14 @@ s32 PS4_SYSV_ABI m2_join_room(unsigned ctx, const std::uint8_t* reqp, const Requ
             fire_request(o.cbFunc, o.cbFuncArg, req, kEvJoinRoom, error, resp);
         });
         if (!error) {
-            std::lock_guard lk2(g.mu);
-            schedule_established_for_all(500);
+            std::vector<std::string> peers;
+            {
+                std::lock_guard lk2(g.mu);
+                for (const Peer& p : room_peers())
+                    peers.push_back(p.online_id);
+            }
+            for (const std::string& peer : peers)
+                SignalingMatching2Connect(peer);
         }
     });
     return 0;
@@ -896,12 +904,13 @@ s32 PS4_SYSV_ABI m2_signaling_get_connection_status(unsigned ctx, std::uint64_t,
         return kErrContext;
     Peer p;
     const bool known = PeersGet(member, &p) && p.addr != 0;
+    const int transport = known ? SignalingTransportStatus(p.online_id) : 0;
     if (status)
-        *status = known ? 2 : 0;
+        *status = transport;
     if (addr)
-        *addr = known ? p.addr : 0;
+        *addr = transport == 2 ? p.addr : 0;
     if (port)
-        *port = known ? static_cast<std::uint16_t>((p.port << 8) | (p.port >> 8)) : 0;
+        *port = transport == 2 ? static_cast<std::uint16_t>((p.port << 8) | (p.port >> 8)) : 0;
     return 0;
 }
 
@@ -1012,6 +1021,106 @@ s32 PS4_SYSV_ABI m2_unused(unsigned, const void*, const RequestOptParam*, unsign
 }
 
 } // namespace
+
+void Matching2TransportUp(const std::string& online_id, std::uint64_t transport_epoch) {
+    void* callback = nullptr;
+    void* argument = nullptr;
+    unsigned context = 0;
+    std::uint64_t room = 0;
+    std::uint16_t member = 0;
+    {
+        std::lock_guard lk(g.mu);
+        if (!g.in_room)
+            return;
+        for (const Peer& p : room_peers()) {
+            if (p.online_id == online_id) {
+                member = p.member_id;
+                break;
+            }
+        }
+        if (!member || g.m2_established.count(member) || SignalingTransportStatus(online_id) != 2 ||
+            SignalingTransportEpoch(online_id) != transport_epoch)
+            return;
+        g.m2_established.insert(member);
+        g.m2_dead_sent.erase(member);
+        callback = g.sig_cb;
+        argument = g.sig_arg;
+        context = g.ctx_id;
+        room = g.room_id;
+    }
+    if (callback) {
+        if (Trace())
+            Log("np: SIGNALING_CB ESTABLISHED member %u (transport up)", member);
+        CallGuest(callback, static_cast<std::int64_t>(context), static_cast<std::int64_t>(room),
+                  static_cast<std::int64_t>(member),
+                  static_cast<std::int64_t>(kEvSignalingEstablished), std::int64_t{0}, argument);
+    }
+}
+
+void Matching2TransportDeadMember(std::uint16_t member, int error) {
+    void* callback = nullptr;
+    void* argument = nullptr;
+    unsigned context = 0;
+    std::uint64_t room = 0;
+    {
+        std::lock_guard lk(g.mu);
+        if (!g.in_room || !member || g.m2_dead_sent.count(member))
+            return;
+        g.m2_dead_sent.insert(member);
+        g.m2_established.erase(member);
+        callback = g.sig_cb;
+        argument = g.sig_arg;
+        context = g.ctx_id;
+        room = g.room_id;
+    }
+    if (callback) {
+        if (Trace())
+            Log("np: SIGNALING_CB DEAD member %u error 0x%x", member, static_cast<unsigned>(error));
+        CallGuest(callback, static_cast<std::int64_t>(context), static_cast<std::int64_t>(room),
+                  static_cast<std::int64_t>(member), static_cast<std::int64_t>(kEvSignalingDead),
+                  static_cast<std::int64_t>(error), argument);
+    }
+}
+
+void Matching2PeerClosed(const std::string& online_id) {
+    DeadOnClose pending;
+    {
+        std::lock_guard lk(g.mu);
+        const auto it = g.dead_on_close.find(online_id);
+        if (it == g.dead_on_close.end())
+            return;
+        pending = it->second;
+        g.dead_on_close.erase(it);
+    }
+    if (!pending.callback)
+        return;
+    DispatchAfter(0, Prio::Signaling, [pending] {
+        if (Trace())
+            Log("np: deferred SIGNALING_CB DEAD member %u after connection close", pending.member);
+        CallGuest(pending.callback, static_cast<std::int64_t>(pending.context),
+                  static_cast<std::int64_t>(pending.room),
+                  static_cast<std::int64_t>(pending.member),
+                  static_cast<std::int64_t>(kEvSignalingDead),
+                  static_cast<std::int64_t>(kErrTerminatedByMyself), pending.argument);
+    });
+}
+
+void Matching2TransportDead(const std::string& online_id, int error,
+                            std::uint64_t transport_epoch) {
+    std::uint16_t member = 0;
+    {
+        std::lock_guard lk(g.mu);
+        if (!g.in_room || SignalingTransportEpoch(online_id) != transport_epoch)
+            return;
+        for (const Peer& p : room_peers()) {
+            if (p.online_id == online_id) {
+                member = p.member_id;
+                break;
+            }
+        }
+    }
+    Matching2TransportDeadMember(member, error);
+}
 
 void RegisterMatching2(Libraries::HleModuleDefinition& module) {
     module.AddLibrary("libSceNpMatching2", 1, "libSceNpMatching2")
