@@ -801,7 +801,8 @@ int dgram_send(int s, const void* buf, std::uint64_t len, int flags, const SceSo
     const sockfd_t fd = sock.port ? sock.port->fd : sock.fd;
     if (!sock_ok(fd))
         return static_cast<int>(len);
-    if (!to || len > static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()))
+    if (!to || (!buf && len) ||
+        len > static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()))
         return net_err(EINVAL);
 
     const std::uint16_t dst_vport = bswap16(to->vport);
