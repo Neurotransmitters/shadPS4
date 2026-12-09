@@ -819,7 +819,7 @@ void SignalingMatching2Connect(const std::string& online_id) {
     Transport& t = ensure_transport_locked(online_id);
     t.matching2_active = true;
     if (t.state == TransportState::Established) {
-        matching2_up_later(online_id, it->second.epoch);
+        matching2_up_later(online_id, t.epoch);
         return;
     }
     if (t.state == TransportState::Inactive || t.state == TransportState::WaitOffer)
