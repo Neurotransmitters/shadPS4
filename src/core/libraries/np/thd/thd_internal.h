@@ -155,12 +155,13 @@ void SignalingPeerKnown(std::uint16_t member_id);
 void SignalingPeerDead(const std::string& online_id);
 void SignalingReset();
 void SignalingMatching2Connect(const std::string& online_id);
-void SignalingMatching2Stop(const std::string& online_id);
+bool SignalingMatching2Stop(const std::string& online_id);
 int SignalingTransportStatus(const std::string& online_id);
 std::uint64_t SignalingTransportEpoch(const std::string& online_id);
 void Matching2TransportUp(const std::string& online_id, std::uint64_t transport_epoch);
 void Matching2TransportDead(const std::string& online_id, int error);
 void Matching2TransportDeadMember(std::uint16_t member_id, int error);
+void Matching2PeerClosed(const std::string& online_id);
 
 void RegisterNet(Core::Loader::SymbolsResolver* sym);
 void RegisterMatching2(Core::Loader::SymbolsResolver* sym);
