@@ -564,6 +564,8 @@ target_link_libraries(shadps4_net_kernel_test PRIVATE
 # The Hunter's Dream (THD) signaling lifecycle tests: isolated real modules
 # ===========================================================================
 
+find_package(Threads REQUIRED)
+
 add_executable(shadps4_thd_lifecycle_test
     ${CMAKE_SOURCE_DIR}/src/core/libraries/np/thd/thd_np.cpp
     ${CMAKE_SOURCE_DIR}/src/core/libraries/np/thd/thd_matching2.cpp
