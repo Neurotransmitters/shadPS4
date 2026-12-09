@@ -390,8 +390,13 @@ void room_gone_locked(std::uint16_t event, std::uint8_t cause, const std::uint8_
     const std::uint64_t room = g.room_id;
     Log("np: room %llu gone (%s): the game hears 0x%x", static_cast<unsigned long long>(room),
         why.c_str(), event);
-    for (const Peer& p : room_peers())
+    std::vector<std::uint16_t> ids;
+    for (const Peer& p : room_peers()) {
+        ids.push_back(p.member_id);
         SignalingPeerDead(p.online_id);
+    }
+    // This room is about to be forgotten, so deliver its member DEAD events before clearing it.
+    schedule_dead(ids, kErrTerminatedByPeer, room, 0);
     RoomUpdateInfo* info = build_room_update(cause, opt, opt_len);
     DispatchAfter(100, Prio::RoomEvent, [event, info, room] {
         M2Call c;
@@ -1049,23 +1054,14 @@ void Matching2TransportUp(const std::string& online_id) {
     }
 }
 
-void Matching2TransportDead(const std::string& online_id, int error) {
+void Matching2TransportDeadMember(std::uint16_t member, int error) {
     void* callback = nullptr;
     void* argument = nullptr;
     unsigned context = 0;
     std::uint64_t room = 0;
-    std::uint16_t member = 0;
     {
         std::lock_guard lk(g.mu);
-        if (!g.in_room)
-            return;
-        for (const Peer& p : room_peers()) {
-            if (p.online_id == online_id) {
-                member = p.member_id;
-                break;
-            }
-        }
-        if (!member || g.m2_dead_sent.count(member))
+        if (!g.in_room || !member || g.m2_dead_sent.count(member))
             return;
         g.m2_dead_sent.insert(member);
         g.m2_established.erase(member);
@@ -1083,6 +1079,22 @@ void Matching2TransportDead(const std::string& online_id, int error) {
                   static_cast<std::int64_t>(kEvSignalingDead),
                   static_cast<std::int64_t>(error), argument);
     }
+}
+
+void Matching2TransportDead(const std::string& online_id, int error) {
+    std::uint16_t member = 0;
+    {
+        std::lock_guard lk(g.mu);
+        if (!g.in_room)
+            return;
+        for (const Peer& p : room_peers()) {
+            if (p.online_id == online_id) {
+                member = p.member_id;
+                break;
+            }
+        }
+    }
+    Matching2TransportDeadMember(member, error);
 }
 
 void RegisterMatching2(Libraries::HleModuleDefinition& module) {
