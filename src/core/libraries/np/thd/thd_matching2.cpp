@@ -805,7 +805,6 @@ s32 PS4_SYSV_ABI m2_create_join_room(unsigned ctx, const std::uint8_t* reqp,
         DispatchAfter(300, Prio::Request, [req, o, error, resp] {
             fire_request(o.cbFunc, o.cbFuncArg, req, kEvCreateJoinRoom, error, resp);
         });
-
     });
     return 0;
 }
