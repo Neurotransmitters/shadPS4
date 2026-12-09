@@ -558,3 +558,48 @@ target_link_libraries(shadps4_net_kernel_test PRIVATE
     tsl::robin_map         # fs.h
     miniupnpc::miniupnpc   # UPnP forwarding of the P2P port
 )
+
+
+# ===========================================================================
+# The Hunter's Dream (THD) signaling lifecycle tests: isolated real modules
+# ===========================================================================
+
+add_executable(shadps4_thd_lifecycle_test
+    ${CMAKE_SOURCE_DIR}/src/core/libraries/np/thd/thd_np.cpp
+    ${CMAKE_SOURCE_DIR}/src/core/libraries/np/thd/thd_matching2.cpp
+    ${CMAKE_SOURCE_DIR}/src/core/libraries/np/thd/thd_net.cpp
+    thd/thd_test_support.cpp
+    thd/test_thd_lifecycle.cpp
+)
+
+target_include_directories(shadps4_thd_lifecycle_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/thd
+)
+target_compile_features(shadps4_thd_lifecycle_test PRIVATE cxx_std_23)
+target_compile_definitions(shadps4_thd_lifecycle_test PRIVATE BOOST_ASIO_STANDALONE)
+target_link_libraries(shadps4_thd_lifecycle_test PRIVATE
+    GTest::gtest
+    fmt::fmt
+    nlohmann_json::nlohmann_json
+    Boost::headers
+    Threads::Threads
+)
+
+if (WIN32)
+    target_link_libraries(shadps4_thd_lifecycle_test PRIVATE ws2_32)
+    target_compile_definitions(shadps4_thd_lifecycle_test PRIVATE
+        NOMINMAX
+        WIN32_LEAN_AND_MEAN
+        NTDDI_VERSION=0x0A000006
+        _WIN32_WINNT=0x0A00
+        WINVER=0x0A00
+    )
+endif()
+
+gtest_discover_tests(shadps4_thd_lifecycle_test
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+    DISCOVERY_TIMEOUT 60
+    PROPERTIES TIMEOUT 30 RUN_SERIAL TRUE
+)
