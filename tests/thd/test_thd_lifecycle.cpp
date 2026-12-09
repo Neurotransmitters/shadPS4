@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "thd_test_support.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -134,7 +135,10 @@ struct SceSockaddrInTest {
 };
 static_assert(sizeof(SceSockaddrInTest) == 16);
 
+class ThdLifecycleEnvironment;
+
 class ThdLifecycleTest : public ::testing::Test {
+    friend class ThdLifecycleEnvironment;
 protected:
     void SetUp() override {
         Test::Reset();
