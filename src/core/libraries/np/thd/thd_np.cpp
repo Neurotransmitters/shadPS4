@@ -885,7 +885,7 @@ bool SignalingMatching2Stop(const std::string& online_id) {
 
 void SignalingControl(const std::uint8_t* data, std::size_t len, std::uint32_t addr,
                       std::uint16_t port) {
-    if (!data || len < kSignalPacketLen ||
+    if (!data || len < kBbhostSignalPacketLen ||
         std::memcmp(data, kBbhostSignalMagic, sizeof(kBbhostSignalMagic)) != 0)
         return;
     char from_buf[kSignalIdLen + 1]{};
