@@ -580,7 +580,7 @@ target_include_directories(shadps4_thd_lifecycle_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/thd
 )
 target_compile_features(shadps4_thd_lifecycle_test PRIVATE cxx_std_23)
-target_compile_definitions(shadps4_thd_lifecycle_test PRIVATE BOOST_ASIO_STANDALONE)
+target_compile_definitions(shadps4_thd_lifecycle_test PRIVATE BOOST_ASIO_STANDALONE BB_THD_TESTING)
 target_link_libraries(shadps4_thd_lifecycle_test PRIVATE
     GTest::gtest
     fmt::fmt
