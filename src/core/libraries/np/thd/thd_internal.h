@@ -159,7 +159,8 @@ bool SignalingMatching2Stop(const std::string& online_id);
 int SignalingTransportStatus(const std::string& online_id);
 std::uint64_t SignalingTransportEpoch(const std::string& online_id);
 void Matching2TransportUp(const std::string& online_id, std::uint64_t transport_epoch);
-void Matching2TransportDead(const std::string& online_id, int error);
+void Matching2TransportDead(const std::string& online_id, int error,
+                            std::uint64_t transport_epoch);
 void Matching2TransportDeadMember(std::uint16_t member_id, int error);
 void Matching2PeerClosed(const std::string& online_id);
 
