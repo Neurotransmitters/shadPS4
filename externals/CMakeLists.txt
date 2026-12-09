@@ -193,6 +193,13 @@ add_library(Dear_ImGui
 )
 target_include_directories(Dear_ImGui INTERFACE imgui/)
 
+# MSVC cannot disambiguate ImColor -> ImVec4 in Dear ImGui's demo helpers when
+# the project adds its scalar ImVec4 constructor through imgui_config.h.
+# shadPS4 does not use the demo windows, so omit them for the MSVC compiler.
+if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+    target_compile_definitions(Dear_ImGui PRIVATE IMGUI_DISABLE_DEMO_WINDOWS)
+endif()
+
 # Tracy
 if (CMAKE_BUILD_TYPE STREQUAL "Release")
     option(TRACY_ENABLE "" OFF)

@@ -1423,6 +1423,11 @@ add_executable(shadps4
     ${VIDEO_CORE}
     ${EMULATOR}
     ${SHADNET}
+    src/core/libraries/np/thd/thd_session.cpp
+    src/core/libraries/np/thd/thd_np.cpp
+    src/core/libraries/np/thd/thd_matching2.cpp
+    src/core/libraries/np/thd/thd_net.cpp
+    src/core/libraries/np/thd/thd_runtime.cpp
     src/main.cpp
     src/emulator.cpp
     src/emulator.h
