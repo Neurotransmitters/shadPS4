@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -16,6 +17,7 @@ struct Scheduled {
     std::function<void()> fn;
 };
 void Reset();
+std::size_t P2pPortCount();
 void RunImmediate();
 void SetResolveEndpoint(std::uint32_t addr, std::uint16_t port);
 std::vector<Scheduled> Pending();
