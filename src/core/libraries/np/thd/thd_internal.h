@@ -140,9 +140,11 @@ bool P2pStun(const char* host, std::uint16_t port, int timeout_ms, std::uint32_t
 // Probes from the P2P port so our NAT lets the peer in (none for a relayed peer).
 void P2pPunch(const char* label, std::uint32_t addr, std::uint16_t port, std::uint32_t local_addr,
               std::uint16_t local_port);
-// Raw BBHOST signaling datagrams share the existing P2P UDP port and relay, without a PS4 vport header.
+// Raw BBHOST signaling datagrams share the existing P2P UDP port and relay, without a PS4 vport
+// header.
 bool P2pSignalSendTo(std::uint32_t addr, std::uint16_t port, const void* data, std::size_t len);
-void SignalingControl(const std::uint8_t* data, std::size_t len, std::uint32_t addr, std::uint16_t port);
+void SignalingControl(const std::uint8_t* data, std::size_t len, std::uint32_t addr,
+                      std::uint16_t port);
 // The address of this machine that reaches `host` (the LAN address peers on it use).
 std::string DetectLanAddress(const std::string& host);
 
@@ -163,8 +165,7 @@ bool SignalingMatching2Stop(const std::string& online_id);
 int SignalingTransportStatus(const std::string& online_id);
 std::uint64_t SignalingTransportEpoch(const std::string& online_id);
 void Matching2TransportUp(const std::string& online_id, std::uint64_t transport_epoch);
-void Matching2TransportDead(const std::string& online_id, int error,
-                            std::uint64_t transport_epoch);
+void Matching2TransportDead(const std::string& online_id, int error, std::uint64_t transport_epoch);
 void Matching2TransportDeadMember(std::uint16_t member_id, int error);
 void Matching2PeerClosed(const std::string& online_id);
 
