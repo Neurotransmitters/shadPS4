@@ -537,7 +537,7 @@ void p2p_reader(std::shared_ptr<UdpPort> port) {
         // BBHOST signaling is a raw datagram on this same UDP port. Strip the relay
         // envelope above, then dispatch it before attempting to parse a PS4 P2P vport header.
         if (n >= static_cast<ssize_type>(sizeof(kBbhostSignalMagic)) &&
-            std::memcmp(buf, kBbhostSignalMagic, sizeof(kSignalMagic)) == 0) {
+            std::memcmp(buf, kBbhostSignalMagic, sizeof(kBbhostSignalMagic)) == 0) {
             {
                 std::lock_guard lk(port->mu);
                 port->heard[source_key(sa.sin_addr.s_addr, sa.sin_port)] =
