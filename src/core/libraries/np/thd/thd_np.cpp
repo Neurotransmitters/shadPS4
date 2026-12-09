@@ -986,6 +986,10 @@ void SignalingPeerDead(const std::string& online_id) {
 
 void SignalingReset() {
     std::lock_guard lk(g_sig_mu);
+    for (auto& [online, t] : g_transports) {
+        if (t.state == TransportState::Established)
+            send_control_locked(t, SignalKind::Close, SignalReason::Deactivate);
+    }
     for (auto& [id, c] : g_conn) {
         c.dead = true;
         ++c.epoch;
