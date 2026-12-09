@@ -40,11 +40,25 @@ constexpr std::size_t kSignalFromAt = 6, kSignalToAt = 22, kSignalNonceAt = 38;
 constexpr int kSignalStepMs = 500, kSignalTimeoutMs = 30000, kM2EstablishDelayMs = 1000;
 
 enum class SignalKind : std::uint8_t {
-    ActivationRequest = 0x01, ActivationAck = 0x02, Close = 0x03, Established = 0x04,
-    Offer = 0x11, Accept = 0x12, Check = 0x13, CheckAck = 0x14
+    ActivationRequest = 0x01,
+    ActivationAck = 0x02,
+    Close = 0x03,
+    Established = 0x04,
+    Offer = 0x11,
+    Accept = 0x12,
+    Check = 0x13,
+    CheckAck = 0x14
 };
 enum class SignalReason : std::uint8_t { Deactivate = 1, Terminate = 2 };
-enum class TransportState { Inactive, SendingOffer, WaitOffer, SendingAccept, WaitAccept, ConnCheck, Established };
+enum class TransportState {
+    Inactive,
+    SendingOffer,
+    WaitOffer,
+    SendingAccept,
+    WaitAccept,
+    ConnCheck,
+    Established
+};
 
 struct SigCtx {
     void* cb = nullptr;
@@ -88,13 +102,12 @@ unsigned g_next_conn = 1;
 std::uint64_t g_next_transport_epoch = 1;
 
 std::uint64_t sig_now_us() {
-    return static_cast<std::uint64_t>(
-        std::chrono::duration_cast<std::chrono::microseconds>(
-            std::chrono::steady_clock::now().time_since_epoch()).count());
+    return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+                                          std::chrono::steady_clock::now().time_since_epoch())
+                                          .count());
 }
 int transport_status(const Transport& t) {
-    return t.state == TransportState::Established ? 2 :
-           t.state == TransportState::Inactive ? 0 : 1;
+    return t.state == TransportState::Established ? 2 : t.state == TransportState::Inactive ? 0 : 1;
 }
 Transport* find_transport_locked(const std::string& online) {
     const auto it = g_transports.find(online);
@@ -140,8 +153,7 @@ void refresh_transport_locked(Transport& t) {
     }
 }
 void send_control_locked(Transport& t, SignalKind kind,
-                         SignalReason reason = SignalReason::Deactivate,
-                         std::uint64_t nonce = 0) {
+                         SignalReason reason = SignalReason::Deactivate, std::uint64_t nonce = 0) {
     refresh_transport_locked(t);
     if (!t.addr || !t.port)
         return;
@@ -174,8 +186,7 @@ void sig_fire(unsigned ctx, unsigned conn, std::uint16_t event, int error,
         const auto connection = g_conn.find(conn);
         if (connection != g_conn.end() && epoch && connection->second.epoch != epoch)
             return;
-        if (event != kEvDead &&
-            (connection == g_conn.end() || connection->second.dead))
+        if (event != kEvDead && (connection == g_conn.end() || connection->second.dead))
             return;
         callback = ci->second;
     }
@@ -187,9 +198,8 @@ void sig_fire(unsigned ctx, unsigned conn, std::uint16_t event, int error,
 }
 void queue_sig_event(unsigned ctx, unsigned conn, std::uint16_t event, int error,
                      std::uint64_t epoch) {
-    DispatchAfter(0, Prio::Signaling, [ctx, conn, event, error, epoch] {
-        sig_fire(ctx, conn, event, error, epoch);
-    });
+    DispatchAfter(0, Prio::Signaling,
+                  [ctx, conn, event, error, epoch] { sig_fire(ctx, conn, event, error, epoch); });
 }
 void send_handshake_locked(Transport& t) {
     SignalKind kind = SignalKind::Offer;
@@ -221,8 +231,7 @@ void start_stepping_locked(Transport& t) {
     t.stepping = true;
     const std::string online = t.online_id;
     const std::uint64_t epoch = t.epoch;
-    DispatchAfter(kSignalStepMs, Prio::Signaling,
-                  [online, epoch] { signal_step(online, epoch); });
+    DispatchAfter(kSignalStepMs, Prio::Signaling, [online, epoch] { signal_step(online, epoch); });
 }
 void matching2_up_later(const std::string& online, std::uint64_t epoch) {
     DispatchAfter(kM2EstablishDelayMs, Prio::Signaling,
@@ -289,9 +298,9 @@ void close_transport_locked(const std::string& online, int error, bool send_clos
     if (notify)
         DispatchAfter(0, Prio::Signaling, [online, error, closing_epoch] {
             Matching2TransportDead(online,
-                                   error == kSigErrTimeout ? kM2ErrTimeout :
-                                   error == kSigErrTerminatedByMyself ? kM2ErrTerminatedByMyself :
-                                   kM2ErrTerminatedByPeer,
+                                   error == kSigErrTimeout              ? kM2ErrTimeout
+                                   : error == kSigErrTerminatedByMyself ? kM2ErrTerminatedByMyself
+                                                                        : kM2ErrTerminatedByPeer,
                                    closing_epoch);
         });
 }
@@ -356,7 +365,8 @@ void activation(unsigned conn_id, std::uint64_t conn_epoch) {
                 ci->second.resolve_waited_ms += kSignalStepMs;
                 if (ci->second.resolve_waited_ms >= kSignalTimeoutMs) {
                     close_transport_locked(peer, kSigErrTimeout, false, true);
-                    Log("np: signaling address for %s not resolved (%s)", peer.c_str(), error.c_str());
+                    Log("np: signaling address for %s not resolved (%s)", peer.c_str(),
+                        error.c_str());
                 } else {
                     retry = true;
                 }
@@ -549,9 +559,12 @@ s32 PS4_SYSV_ABI sig_status(unsigned ctx, unsigned conn, int* st, std::uint32_t*
             }
         }
     }
-    if (st) *st = status;
-    if (addr) *addr = a;
-    if (port) *port = p;
+    if (st)
+        *st = status;
+    if (addr)
+        *addr = a;
+    if (port)
+        *port = p;
     return 0;
 }
 
@@ -1029,9 +1042,8 @@ void SignalingPeerDead(const std::string& online_id) {
     }
     if (known) {
         const std::uint16_t member = peer.member_id;
-        DispatchAfter(0, Prio::Signaling, [member] {
-            Matching2TransportDeadMember(member, kM2ErrTerminatedByPeer);
-        });
+        DispatchAfter(0, Prio::Signaling,
+                      [member] { Matching2TransportDeadMember(member, kM2ErrTerminatedByPeer); });
     }
     DispatchAfter(0, Prio::Signaling, [online_id] { Matching2PeerClosed(online_id); });
 }
