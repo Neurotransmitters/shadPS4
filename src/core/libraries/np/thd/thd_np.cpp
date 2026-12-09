@@ -414,24 +414,33 @@ s32 PS4_SYSV_ABI sig_create_ctx(const void*, void* cb, void* arg, unsigned* ctx)
     return 0;
 }
 s32 PS4_SYSV_ABI sig_delete_ctx(unsigned ctx) {
-    std::lock_guard lk(g_sig_mu);
-    g_sig_ctx.erase(ctx);
-    for (auto it = g_conn.begin(); it != g_conn.end();) {
-        if (it->second.ctx == ctx) {
-            const std::string online = it->second.online_id;
-            it = g_conn.erase(it);
-            if (!has_live_connections_locked(online)) {
-                auto ti = g_transports.find(online);
-                if (ti != g_transports.end() && !ti->second.matching2_active) {
-                    if (ti->second.state == TransportState::Established)
-                        send_control_locked(ti->second, SignalKind::Close, SignalReason::Deactivate);
-                    g_transports.erase(ti);
-                }
+    std::vector<std::string> closed_peers;
+    {
+        std::lock_guard lk(g_sig_mu);
+        g_sig_ctx.erase(ctx);
+        for (auto it = g_conn.begin(); it != g_conn.end();) {
+            if (it->second.ctx == ctx) {
+                closed_peers.push_back(it->second.online_id);
+                it = g_conn.erase(it);
+            } else {
+                ++it;
             }
-        } else {
-            ++it;
+        }
+        std::sort(closed_peers.begin(), closed_peers.end());
+        closed_peers.erase(std::unique(closed_peers.begin(), closed_peers.end()), closed_peers.end());
+        for (const std::string& online : closed_peers) {
+            if (has_live_connections_locked(online))
+                continue;
+            auto ti = g_transports.find(online);
+            if (ti != g_transports.end() && !ti->second.matching2_active) {
+                if (ti->second.state == TransportState::Established)
+                    send_control_locked(ti->second, SignalKind::Close, SignalReason::Deactivate);
+                g_transports.erase(ti);
+            }
         }
     }
+    for (const std::string& online : closed_peers)
+        DispatchAfter(0, Prio::Signaling, [online] { Matching2PeerClosed(online); });
     return 0;
 }
 s32 PS4_SYSV_ABI sig_activate(unsigned ctx, const void* npid, unsigned* conn_out) {
@@ -484,7 +493,7 @@ s32 PS4_SYSV_ABI sig_activate(unsigned ctx, const void* npid, unsigned* conn_out
 s32 PS4_SYSV_ABI sig_deactivate(unsigned ctx, unsigned conn) {
     std::string peer;
     std::uint64_t epoch = 0;
-    bool close_transport = false;
+    bool last_connection = false;
     {
         std::lock_guard lk(g_sig_mu);
         auto ci = g_conn.find(conn);
@@ -496,12 +505,14 @@ s32 PS4_SYSV_ABI sig_deactivate(unsigned ctx, unsigned conn) {
         epoch = ++ci->second.epoch;
         if (ci->second.member_id)
             PeersSetConn(ci->second.member_id, conn, 0);
+        last_connection = !has_live_connections_locked(peer);
         Transport* t = find_transport_locked(peer);
-        close_transport = t && !t->matching2_active && !has_live_connections_locked(peer);
-        if (close_transport)
+        if (t && !t->matching2_active && last_connection)
             close_transport_locked(peer, kSigErrTerminatedByMyself, true, false);
     }
     queue_sig_event(ctx, conn, kEvDead, kSigErrTerminatedByMyself, epoch);
+    if (last_connection)
+        DispatchAfter(0, Prio::Signaling, [peer] { Matching2PeerClosed(peer); });
     return 0;
 }
 s32 PS4_SYSV_ABI sig_status(unsigned ctx, unsigned conn, int* st, std::uint32_t* addr,
@@ -828,17 +839,19 @@ void SignalingMatching2Connect(const std::string& online_id) {
     start_stepping_locked(t);
 }
 
-void SignalingMatching2Stop(const std::string& online_id) {
+bool SignalingMatching2Stop(const std::string& online_id) {
     std::lock_guard lk(g_sig_mu);
     auto it = g_transports.find(online_id);
     if (it == g_transports.end())
-        return;
+        return false;
     it->second.matching2_active = false;
-    if (!has_live_connections_locked(online_id)) {
+    const bool has_live = has_live_connections_locked(online_id);
+    if (!has_live) {
         if (it->second.state == TransportState::Established)
             send_control_locked(it->second, SignalKind::Close, SignalReason::Deactivate);
         g_transports.erase(it);
     }
+    return has_live;
 }
 
 void SignalingControl(const std::uint8_t* data, std::size_t len, std::uint32_t addr,
@@ -1007,19 +1020,22 @@ void SignalingPeerDead(const std::string& online_id) {
             Matching2TransportDeadMember(member, kM2ErrTerminatedByPeer);
         });
     }
+    DispatchAfter(0, Prio::Signaling, [online_id] { Matching2PeerClosed(online_id); });
 }
 
 void SignalingReset() {
     std::lock_guard lk(g_sig_mu);
-    for (auto& [online, t] : g_transports) {
+    for (auto it = g_transports.begin(); it != g_transports.end();) {
+        Transport& t = it->second;
+        t.matching2_active = false;
+        if (has_live_connections_locked(it->first)) {
+            ++it;
+            continue; // a live SceNpSignaling connection owns this transport until deactivate
+        }
         if (t.state == TransportState::Established)
             send_control_locked(t, SignalKind::Close, SignalReason::Deactivate);
+        it = g_transports.erase(it);
     }
-    for (auto& [id, c] : g_conn) {
-        c.dead = true;
-        ++c.epoch;
-    }
-    g_transports.clear();
 }
 
 void RegisterNpSignaling(Libraries::HleModuleDefinition& module) {
