@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 shadPS4 Emulator Project
+SPDX-License-Identifier: GPL-2.0-or-later
+-->
+
 # THD multiplayer adapter
 
 Status: implementation draft on `feature/thd-mp-adapter`, based on `feature/thd-integration`.
