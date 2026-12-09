@@ -35,8 +35,7 @@ constexpr int kM2ErrTerminatedByPeer = static_cast<int>(0x80550E10);
 constexpr int kM2ErrTerminatedByMyself = static_cast<int>(0x80550E18);
 constexpr std::uint16_t kEvDead = 0x00, kEvEstablished = 0x01, kEvPeerActivated = 0x0a,
                         kEvPeerDeactivated = 0x0b, kEvActive = 0x0c;
-constexpr std::uint8_t kSignalMagic[4] = {0xfe, 'b', 'b', 's'};
-constexpr std::size_t kSignalIdLen = 16, kSignalPacketLen = 46;
+constexpr std::size_t kSignalIdLen = 16;
 constexpr std::size_t kSignalFromAt = 6, kSignalToAt = 22, kSignalNonceAt = 38;
 constexpr int kSignalStepMs = 500, kSignalTimeoutMs = 30000, kM2EstablishDelayMs = 1000;
 
@@ -146,8 +145,8 @@ void send_control_locked(Transport& t, SignalKind kind,
     refresh_transport_locked(t);
     if (!t.addr || !t.port)
         return;
-    std::uint8_t packet[kSignalPacketLen]{};
-    std::memcpy(packet, kSignalMagic, sizeof(kSignalMagic));
+    std::uint8_t packet[kBbhostSignalPacketLen]{};
+    std::memcpy(packet, kBbhostSignalMagic, sizeof(kSignalMagic));
     packet[4] = static_cast<std::uint8_t>(kind);
     packet[5] = static_cast<std::uint8_t>(reason);
     const std::string me = OnlineId();
