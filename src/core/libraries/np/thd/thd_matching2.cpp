@@ -137,6 +137,14 @@ struct Held {
     std::vector<std::uint8_t> bytes;
 };
 
+struct DeadOnClose {
+    std::uint64_t room = 0;
+    std::uint16_t member = 0;
+    unsigned context = 0;
+    void* callback = nullptr;
+    void* argument = nullptr;
+};
+
 struct M2 {
     std::mutex mu;
     unsigned ctx_id = 0;
@@ -157,6 +165,7 @@ struct M2 {
     unsigned leave_req = 0;
     RequestOptParam leave_opt{};
     std::set<std::uint16_t> m2_established, m2_dead_sent;
+    std::map<std::string, DeadOnClose> dead_on_close;
     std::vector<std::unique_ptr<Held>> held;
 };
 M2 g;
@@ -367,8 +376,14 @@ void end_session_locked(const char* why) {
         ServerLeaveRoom(g.session_id, g.member_id, reply, err);
     }
     std::vector<std::uint16_t> ids;
-    for (const Peer& p : room_peers())
-        ids.push_back(p.member_id);
+    for (const Peer& p : room_peers()) {
+        if (SignalingMatching2Stop(p.online_id)) {
+            g.dead_on_close[p.online_id] =
+                DeadOnClose{g.room_id, p.member_id, g.ctx_id, g.sig_cb, g.sig_arg};
+        } else {
+            ids.push_back(p.member_id);
+        }
+    }
     schedule_dead(ids, kErrTerminatedByMyself, g.room_id, 0);
     if (g.leave_pending) {
         const unsigned req = g.leave_req;
@@ -1080,6 +1095,30 @@ void Matching2TransportDeadMember(std::uint16_t member, int error) {
                   static_cast<std::int64_t>(kEvSignalingDead),
                   static_cast<std::int64_t>(error), argument);
     }
+}
+
+void Matching2PeerClosed(const std::string& online_id) {
+    DeadOnClose pending;
+    {
+        std::lock_guard lk(g.mu);
+        const auto it = g.dead_on_close.find(online_id);
+        if (it == g.dead_on_close.end())
+            return;
+        pending = it->second;
+        g.dead_on_close.erase(it);
+    }
+    if (!pending.callback)
+        return;
+    DispatchAfter(0, Prio::Signaling, [pending] {
+        if (Trace())
+            Log("np: deferred SIGNALING_CB DEAD member %u after connection close",
+                pending.member);
+        CallGuest(pending.callback, static_cast<std::int64_t>(pending.context),
+                  static_cast<std::int64_t>(pending.room),
+                  static_cast<std::int64_t>(pending.member),
+                  static_cast<std::int64_t>(kEvSignalingDead),
+                  static_cast<std::int64_t>(kErrTerminatedByMyself), pending.argument);
+    });
 }
 
 void Matching2TransportDead(const std::string& online_id, int error) {
