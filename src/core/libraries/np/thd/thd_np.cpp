@@ -264,7 +264,7 @@ void close_transport_locked(const std::string& online, int error, bool send_clos
     Transport& t = ti->second;
     const bool was_up = t.state == TransportState::Established;
     if (send_close && was_up)
-        send_control_locked(t, SignalKind::Close, SignalReason::Terminate);
+        send_control_locked(t, SignalKind::Close, SignalReason::Deactivate);
     t.state = TransportState::Inactive;
     ++t.epoch;
     for (auto& [id, c] : g_conn) {
@@ -970,13 +970,18 @@ void SignalingPeerKnown(std::uint16_t member_id) {
 }
 
 void SignalingPeerDead(const std::string& online_id) {
+    Peer peer;
+    const bool known = PeersFindOnline(online_id, &peer);
     {
         std::lock_guard lk(g_sig_mu);
-        close_transport_locked(online_id, kSigErrTerminatedByPeer, false, true);
+        close_transport_locked(online_id, kSigErrTerminatedByPeer, false, false);
     }
-    DispatchAfter(0, Prio::Signaling, [online_id] {
-        Matching2TransportDead(online_id, kM2ErrTerminatedByPeer);
-    });
+    if (known) {
+        const std::uint16_t member = peer.member_id;
+        DispatchAfter(0, Prio::Signaling, [member] {
+            Matching2TransportDeadMember(member, kM2ErrTerminatedByPeer);
+        });
+    }
 }
 
 void SignalingReset() {
