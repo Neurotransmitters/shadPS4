@@ -11,8 +11,8 @@
 #include <cstring>
 #include <map>
 #include <memory>
-#include <set>
 #include <mutex>
+#include <set>
 #include <vector>
 
 #include "core/libraries/libs.h"
@@ -1039,8 +1039,7 @@ void Matching2TransportUp(const std::string& online_id, std::uint64_t transport_
                 break;
             }
         }
-        if (!member || g.m2_established.count(member) ||
-            SignalingTransportStatus(online_id) != 2 ||
+        if (!member || g.m2_established.count(member) || SignalingTransportStatus(online_id) != 2 ||
             SignalingTransportEpoch(online_id) != transport_epoch)
             return;
         g.m2_established.insert(member);
@@ -1053,10 +1052,9 @@ void Matching2TransportUp(const std::string& online_id, std::uint64_t transport_
     if (callback) {
         if (Trace())
             Log("np: SIGNALING_CB ESTABLISHED member %u (transport up)", member);
-        CallGuest(callback, static_cast<std::int64_t>(context),
-                  static_cast<std::int64_t>(room), static_cast<std::int64_t>(member),
-                  static_cast<std::int64_t>(kEvSignalingEstablished), std::int64_t{0},
-                  argument);
+        CallGuest(callback, static_cast<std::int64_t>(context), static_cast<std::int64_t>(room),
+                  static_cast<std::int64_t>(member),
+                  static_cast<std::int64_t>(kEvSignalingEstablished), std::int64_t{0}, argument);
     }
 }
 
@@ -1078,11 +1076,9 @@ void Matching2TransportDeadMember(std::uint16_t member, int error) {
     }
     if (callback) {
         if (Trace())
-            Log("np: SIGNALING_CB DEAD member %u error 0x%x", member,
-                static_cast<unsigned>(error));
-        CallGuest(callback, static_cast<std::int64_t>(context),
-                  static_cast<std::int64_t>(room), static_cast<std::int64_t>(member),
-                  static_cast<std::int64_t>(kEvSignalingDead),
+            Log("np: SIGNALING_CB DEAD member %u error 0x%x", member, static_cast<unsigned>(error));
+        CallGuest(callback, static_cast<std::int64_t>(context), static_cast<std::int64_t>(room),
+                  static_cast<std::int64_t>(member), static_cast<std::int64_t>(kEvSignalingDead),
                   static_cast<std::int64_t>(error), argument);
     }
 }
@@ -1101,8 +1097,7 @@ void Matching2PeerClosed(const std::string& online_id) {
         return;
     DispatchAfter(0, Prio::Signaling, [pending] {
         if (Trace())
-            Log("np: deferred SIGNALING_CB DEAD member %u after connection close",
-                pending.member);
+            Log("np: deferred SIGNALING_CB DEAD member %u after connection close", pending.member);
         CallGuest(pending.callback, static_cast<std::int64_t>(pending.context),
                   static_cast<std::int64_t>(pending.room),
                   static_cast<std::int64_t>(pending.member),
