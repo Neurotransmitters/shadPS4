@@ -304,6 +304,26 @@ TEST_F(ThdLifecycleTest, L5_Matching2OwnershipKeepsTransportUntilMatching2Stops)
     EXPECT_EQ(ClosePackets(after_matching2_stop), 1u);
 }
 
+
+TEST_F(ThdLifecycleTest, L8_TerminationAndLastSocketCloseLeaveNoOwnedState) {
+    const unsigned ctx = CreateContext();
+    const unsigned conn = Activate(ctx);
+    ASSERT_NE(conn, 0u);
+    EXPECT_EQ(BbThd::Test::P2pPortCount(), 1u);
+
+    sig_term_();
+    BbThd::Test::RunImmediate();
+
+    EXPECT_TRUE(BbThd::PeersAll().empty());
+    EXPECT_TRUE(BbThd::Test::Pending().empty());
+
+    ASSERT_GT(p2p_socket_, 0);
+    EXPECT_EQ(net_close_(p2p_socket_), 0);
+    p2p_socket_ = 0;
+    EXPECT_EQ(BbThd::Test::P2pPortCount(), 0u);
+    EXPECT_TRUE(BbThd::Test::Pending().empty());
+}
+
 int main(int argc, char** argv) {
     ::testing::InitGoogleTest(&argc, argv);
     ::testing::AddGlobalTestEnvironment(new ThdLifecycleEnvironment);
