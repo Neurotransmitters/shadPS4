@@ -390,6 +390,10 @@ s32 PS4_SYSV_ABI sig_init(u64, int, int, u64) {
 }
 s32 PS4_SYSV_ABI sig_term() {
     std::lock_guard lk(g_sig_mu);
+    for (auto& [online, t] : g_transports) {
+        if (t.state == TransportState::Established)
+            send_control_locked(t, SignalKind::Close, SignalReason::Deactivate);
+    }
     g_sig_ctx.clear();
     g_conn.clear();
     g_transports.clear();
@@ -413,8 +417,11 @@ s32 PS4_SYSV_ABI sig_delete_ctx(unsigned ctx) {
             it = g_conn.erase(it);
             if (!has_live_connections_locked(online)) {
                 auto ti = g_transports.find(online);
-                if (ti != g_transports.end() && !ti->second.matching2_active)
+                if (ti != g_transports.end() && !ti->second.matching2_active) {
+                    if (ti->second.state == TransportState::Established)
+                        send_control_locked(ti->second, SignalKind::Close, SignalReason::Deactivate);
                     g_transports.erase(ti);
+                }
             }
         } else {
             ++it;
@@ -812,8 +819,11 @@ void SignalingMatching2Stop(const std::string& online_id) {
     if (it == g_transports.end())
         return;
     it->second.matching2_active = false;
-    if (!has_live_connections_locked(online_id))
+    if (!has_live_connections_locked(online_id)) {
+        if (it->second.state == TransportState::Established)
+            send_control_locked(it->second, SignalKind::Close, SignalReason::Deactivate);
         g_transports.erase(it);
+    }
 }
 
 void SignalingControl(const std::uint8_t* data, std::size_t len, std::uint32_t addr,
