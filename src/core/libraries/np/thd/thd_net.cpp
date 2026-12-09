@@ -1358,7 +1358,8 @@ bool P2pSignalSendTo(std::uint32_t addr, std::uint16_t port_host, const void* da
     ssize_type sent = -1;
     std::uint8_t token[kStunTokenLen];
     sockaddr_in relay_sa{};
-    if (relay_target(addr, target.sin_port, token, &relay_sa)) {
+    const bool use_relay = relay_target(addr, target.sin_port, token, &relay_sa);
+    if (use_relay) {
         std::uint8_t frame[2048 + kRelayHeader];
         frame[0] = kRelayMagic;
         frame[1] = kRelayToServer;
@@ -1369,8 +1370,7 @@ bool P2pSignalSendTo(std::uint32_t addr, std::uint16_t port_host, const void* da
     } else {
         sent = sock_sendto(port->fd, data, len, true, &target);
     }
-    if (sent < 0 || static_cast<std::size_t>(sent) !=
-                        len + (relay_target(addr, target.sin_port, token, &relay_sa) ? kRelayHeader : 0)) {
+    if (sent < 0 || static_cast<std::size_t>(sent) != len + (use_relay ? kRelayHeader : 0)) {
         Log("net: signaling send to %u:%u failed (%d)", addr, port_host, sock_errno());
         return false;
     }
