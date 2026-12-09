@@ -141,11 +141,11 @@ class ThdLifecycleTest : public ::testing::Test {
     friend class ThdLifecycleEnvironment;
 protected:
     void SetUp() override {
-        Test::Reset();
+        BbThd::Test::Reset();
         ASSERT_NE(sig_term_, nullptr);
         sig_term_();
-        Test::Reset();
-        Test::SetResolveEndpoint(htonl(INADDR_LOOPBACK), receiver_.port());
+        BbThd::Test::Reset();
+        BbThd::Test::SetResolveEndpoint(htonl(INADDR_LOOPBACK), receiver_.port());
 
         // Open a real THD P2P socket before signaling. Closing it tears down thd_net's
         // private UDP reader/socket, so the test does not leak a joinable worker thread.
@@ -160,7 +160,7 @@ protected:
 
     void TearDown() override {
         if (sig_term_) sig_term_();
-        Test::RunImmediate();
+        BbThd::Test::RunImmediate();
         if (p2p_socket_ > 0) net_close_(p2p_socket_);
     }
 
@@ -171,28 +171,28 @@ protected:
     }
     unsigned Activate(unsigned ctx, const char* peer_name = "RemoteHunter") {
         std::array<std::uint8_t, 36> npid{};
-        FillNpId(npid.data(), peer_name);
+        BbThd::FillNpId(npid.data(), peer_name);
         unsigned conn = 0;
         EXPECT_EQ(sig_activate_(ctx, npid.data(), &conn), 0);
-        Test::RunImmediate();
+        BbThd::Test::RunImmediate();
         receiver_.DrainFor();
         return conn;
     }
     void Establish(const char* peer_name = "RemoteHunter") {
-        std::array<std::uint8_t, kBbhostSignalPacketLen> packet{};
-        std::memcpy(packet.data(), kBbhostSignalMagic, sizeof(kBbhostSignalMagic));
+        std::array<std::uint8_t, BbThd::kBbhostSignalPacketLen> packet{};
+        std::memcpy(packet.data(), BbThd::kBbhostSignalMagic, sizeof(BbThd::kBbhostSignalMagic));
         packet[4] = 0x14; // CheckAck
         std::memcpy(packet.data() + 6, peer_name, std::min<std::size_t>(16, std::strlen(peer_name)));
-        const auto local = OnlineId();
+        const auto local = BbThd::OnlineId();
         std::memcpy(packet.data() + 22, local.data(), std::min<std::size_t>(16, local.size()));
-        SignalingControl(packet.data(), packet.size(), htonl(INADDR_LOOPBACK), receiver_.port());
+        BbThd::SignalingControl(packet.data(), packet.size(), htonl(INADDR_LOOPBACK), receiver_.port());
         receiver_.DrainFor();
     }
     std::size_t ClosePackets(const std::vector<std::vector<std::uint8_t>>& packets) const {
         std::size_t count = 0;
         for (const auto& packet : packets) {
-            if (packet.size() == kBbhostSignalPacketLen &&
-                std::memcmp(packet.data(), kBbhostSignalMagic, 4) == 0 && packet[4] == 0x03)
+            if (packet.size() == BbThd::kBbhostSignalPacketLen &&
+                std::memcmp(packet.data(), BbThd::kBbhostSignalMagic, 4) == 0 && packet[4] == 0x03)
                 ++count;
         }
         return count;
@@ -259,12 +259,12 @@ TEST_F(ThdLifecycleTest, L4_DeactivatingOneOfTwoConnectionsDoesNotCloseSharedTra
     Establish();
 
     EXPECT_EQ(sig_deactivate_(ctx_a, conn_a), 0);
-    Test::RunImmediate();
+    BbThd::Test::RunImmediate();
     auto after_first = receiver_.DrainFor();
     EXPECT_EQ(ClosePackets(after_first), 0u);
 
     EXPECT_EQ(sig_deactivate_(ctx_b, conn_b), 0);
-    Test::RunImmediate();
+    BbThd::Test::RunImmediate();
     auto after_last = receiver_.DrainFor();
     EXPECT_EQ(ClosePackets(after_last), 1u);
 }
@@ -272,16 +272,16 @@ TEST_F(ThdLifecycleTest, L4_DeactivatingOneOfTwoConnectionsDoesNotCloseSharedTra
 TEST_F(ThdLifecycleTest, L5_Matching2OwnershipKeepsTransportUntilMatching2Stops) {
     const unsigned ctx = CreateContext();
     const unsigned conn = Activate(ctx);
-    SignalingMatching2Connect("RemoteHunter");
+    BbThd::SignalingMatching2Connect("RemoteHunter");
     receiver_.DrainFor();
     Establish();
 
     EXPECT_EQ(sig_deactivate_(ctx, conn), 0);
-    Test::RunImmediate();
+    BbThd::Test::RunImmediate();
     auto while_matching2_owns = receiver_.DrainFor();
     EXPECT_EQ(ClosePackets(while_matching2_owns), 0u);
 
-    EXPECT_FALSE(SignalingMatching2Stop("RemoteHunter"));
+    EXPECT_FALSE(BbThd::SignalingMatching2Stop("RemoteHunter"));
     auto after_matching2_stop = receiver_.DrainFor();
     EXPECT_EQ(ClosePackets(after_matching2_stop), 1u);
 }
