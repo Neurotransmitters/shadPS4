@@ -6,11 +6,14 @@
 // Adapted from droogie/bbhost src/hle/np_signaling.cpp and src/hle/system.cpp (566184a).
 #include "thd_internal.h"
 
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
 
@@ -971,6 +974,9 @@ void SignalingPeerDead(const std::string& online_id) {
         std::lock_guard lk(g_sig_mu);
         close_transport_locked(online_id, kSigErrTerminatedByPeer, false, true);
     }
+    DispatchAfter(0, Prio::Signaling, [online_id] {
+        Matching2TransportDead(online_id, kM2ErrTerminatedByPeer);
+    });
 }
 
 void SignalingReset() {
