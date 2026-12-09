@@ -159,9 +159,9 @@ protected:
     }
 
     void TearDown() override {
-        if (p2p_socket_ > 0) net_close_(p2p_socket_);
         if (sig_term_) sig_term_();
         Test::RunImmediate();
+        if (p2p_socket_ > 0) net_close_(p2p_socket_);
     }
 
     unsigned CreateContext() {
