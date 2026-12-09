@@ -781,40 +781,205 @@ s32 PS4_SYSV_ABI webapi_parse_npid(const char* json, void* npid) {
 
 } // namespace
 
+int SignalingTransportStatus(const std::string& online_id) {
+    std::lock_guard lk(g_sig_mu);
+    const auto* t = find_transport_locked(online_id);
+    return t ? transport_status(*t) : 0;
+}
+
+void SignalingMatching2Connect(const std::string& online_id) {
+    if (online_id.empty())
+        return;
+    std::lock_guard lk(g_sig_mu);
+    Transport& t = ensure_transport_locked(online_id);
+    t.matching2_active = true;
+    if (t.state == TransportState::Established) {
+        matching2_up_later(online_id);
+        return;
+    }
+    if (t.state == TransportState::Inactive || t.state == TransportState::WaitOffer)
+        t.state = TransportState::SendingOffer;
+    send_handshake_locked(t);
+    start_stepping_locked(t);
+}
+
+void SignalingMatching2Stop(const std::string& online_id) {
+    std::lock_guard lk(g_sig_mu);
+    auto it = g_transports.find(online_id);
+    if (it == g_transports.end())
+        return;
+    it->second.matching2_active = false;
+    if (!has_live_connections_locked(online_id))
+        g_transports.erase(it);
+}
+
+void SignalingControl(const std::uint8_t* data, std::size_t len, std::uint32_t addr,
+                      std::uint16_t port) {
+    if (!data || len < kSignalPacketLen ||
+        std::memcmp(data, kSignalMagic, sizeof(kSignalMagic)) != 0)
+        return;
+    char from_buf[kSignalIdLen + 1]{};
+    char to_buf[kSignalIdLen + 1]{};
+    std::memcpy(from_buf, data + kSignalFromAt, kSignalIdLen);
+    std::memcpy(to_buf, data + kSignalToAt, kSignalIdLen);
+    const std::string from(from_buf);
+    const std::string to(to_buf);
+    if (from.empty() || (!to.empty() && to != OnlineId()))
+        return;
+    const auto kind = static_cast<SignalKind>(data[4]);
+    const auto reason = static_cast<SignalReason>(data[5]);
+    std::uint64_t nonce = 0;
+    std::memcpy(&nonce, data + kSignalNonceAt, sizeof(nonce));
+    std::vector<std::tuple<unsigned, unsigned, std::uint16_t, int, std::uint64_t>> events;
+    bool notify_dead = false;
+    {
+        std::lock_guard lk(g_sig_mu);
+        Transport* t = find_transport_locked(from);
+        switch (kind) {
+        case SignalKind::ActivationRequest: {
+            if (!t)
+                t = &ensure_transport_locked(from, addr, port);
+            t->addr = addr;
+            t->port = port;
+            t->peer_activated = true;
+            if (t->state == TransportState::Inactive)
+                t->state = TransportState::WaitOffer;
+            unsigned cid = find_conn_locked(from);
+            if (!cid && !g_sig_ctx.empty()) {
+                cid = g_next_conn++;
+                Conn c;
+                c.ctx = g_sig_ctx.begin()->first;
+                c.online_id = from;
+                c.member_id = t->member_id;
+                c.peer_activated = true;
+                g_conn[cid] = c;
+            }
+            if (cid) {
+                Conn& c = g_conn[cid];
+                c.peer_activated = true;
+                if (c.member_id == 0)
+                    c.member_id = t->member_id;
+            }
+            if (t->state == TransportState::Established)
+                establish_locked(*t, false);
+            else
+                start_stepping_locked(*t);
+            send_control_locked(*t, SignalKind::ActivationAck);
+            break;
+        }
+        case SignalKind::Offer:
+            if (!t)
+                break;
+            t->addr = addr;
+            t->port = port;
+            t->peer_activated = true;
+            if (t->state != TransportState::Established)
+                t->state = TransportState::SendingAccept;
+            send_control_locked(*t, SignalKind::Accept);
+            break;
+        case SignalKind::Accept:
+            if (!t)
+                break;
+            t->addr = addr;
+            t->port = port;
+            t->peer_activated = true;
+            if (t->state == TransportState::SendingOffer ||
+                t->state == TransportState::WaitAccept ||
+                t->state == TransportState::SendingAccept ||
+                t->state == TransportState::WaitOffer) {
+                t->state = TransportState::ConnCheck;
+                send_control_locked(*t, SignalKind::Check, SignalReason::Deactivate, sig_now_us());
+            }
+            break;
+        case SignalKind::Check:
+            if (!t)
+                break;
+            t->addr = addr;
+            t->port = port;
+            send_control_locked(*t, SignalKind::CheckAck, SignalReason::Deactivate, nonce);
+            if (t->state == TransportState::SendingAccept || t->state == TransportState::WaitOffer)
+                t->state = TransportState::ConnCheck;
+            break;
+        case SignalKind::CheckAck:
+            if (!t)
+                break;
+            establish_locked(*t, true);
+            break;
+        case SignalKind::ActivationAck:
+            if (t)
+                t->peer_activated = true;
+            break;
+        case SignalKind::Established:
+            if (t) {
+                t->peer_established = true;
+                if (t->state == TransportState::Established)
+                    establish_locked(*t, false);
+            }
+            break;
+        case SignalKind::Close:
+            if (!t)
+                break;
+            if (reason == SignalReason::Deactivate && t->state == TransportState::Established) {
+                const unsigned cid = find_conn_locked(from);
+                if (cid) {
+                    const Conn& c = g_conn[cid];
+                    events.emplace_back(c.ctx, cid, kEvPeerDeactivated, 0, c.epoch);
+                }
+            } else {
+                notify_dead = t->matching2_active;
+                close_transport_locked(from, kSigErrTerminatedByPeer, false, true);
+            }
+            break;
+        default:
+            break;
+        }
+    }
+    for (const auto& [ctx, conn, event, error, epoch] : events)
+        queue_sig_event(ctx, conn, event, error, epoch);
+    (void)notify_dead;
+}
+
 void SignalingPeerKnown(std::uint16_t member_id) {
     Peer p;
     if (!PeersGet(member_id, &p))
         return;
-    std::lock_guard lk(g_sig_mu);
-    for (auto& [id, c] : g_conn) {
-        if (!c.dead && c.online_id == p.online_id) {
+    std::vector<std::pair<unsigned, std::uint64_t>> waiting;
+    {
+        std::lock_guard lk(g_sig_mu);
+        auto* t = find_transport_locked(p.online_id);
+        if (t && t->state != TransportState::Inactive) {
+            t->member_id = member_id;
+            if (p.addr && p.port) {
+                t->addr = p.addr;
+                t->port = p.port;
+            }
+        }
+        for (auto& [id, c] : g_conn) {
+            if (c.dead || c.online_id != p.online_id)
+                continue;
             c.member_id = member_id;
-            announce_locked(id, c);
+            if (c.locally_activated)
+                waiting.emplace_back(id, c.epoch);
         }
     }
+    for (const auto& [id, epoch] : waiting)
+        DispatchAfter(0, Prio::Signaling, [id, epoch] { activation(id, epoch); });
 }
 
 void SignalingPeerDead(const std::string& online_id) {
-    std::vector<std::pair<unsigned, unsigned>> dead;
     {
         std::lock_guard lk(g_sig_mu);
-        for (auto& [id, c] : g_conn) {
-            if (!c.dead && c.online_id == online_id) {
-                c.dead = true;
-                dead.emplace_back(c.ctx, id);
-            }
-        }
-    }
-    for (const auto& [ctx, conn] : dead) {
-        DispatchAfter(100, Prio::Signaling,
-                      [ctx = ctx, conn = conn] { sig_fire(ctx, conn, kEvDead, 0); });
+        close_transport_locked(online_id, kSigErrTerminatedByPeer, false, true);
     }
 }
 
 void SignalingReset() {
     std::lock_guard lk(g_sig_mu);
-    for (auto& [id, c] : g_conn)
+    for (auto& [id, c] : g_conn) {
         c.dead = true;
+        ++c.epoch;
+    }
+    g_transports.clear();
 }
 
 void RegisterNpSignaling(Libraries::HleModuleDefinition& module) {
