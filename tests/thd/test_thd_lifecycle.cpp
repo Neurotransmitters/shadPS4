@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
@@ -64,39 +65,44 @@ public:
     LoopbackReceiver() {
 #ifdef _WIN32
         WSADATA data{};
-        ASSERT_EQ(WSAStartup(MAKEWORD(2, 2), &data), 0);
+        if (WSAStartup(MAKEWORD(2, 2), &data) != 0)
+            throw std::runtime_error("WSAStartup failed");
 #endif
         socket_ = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-        ASSERT_NE(socket_, kInvalidTestSocket);
+        if (socket_ == kInvalidTestSocket)
+            throw std::runtime_error("loopback UDP socket creation failed");
         sockaddr_in address{};
         address.sin_family = AF_INET;
         address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         address.sin_port = 0;
-        ASSERT_EQ(::bind(socket_, reinterpret_cast<sockaddr*>(&address), sizeof(address)), 0);
+        if (::bind(socket_, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
+            CloseSocket();
+            throw std::runtime_error("loopback UDP bind failed");
+        }
 #ifdef _WIN32
         int length = sizeof(address);
 #else
         socklen_t length = sizeof(address);
 #endif
-        ASSERT_EQ(::getsockname(socket_, reinterpret_cast<sockaddr*>(&address), &length), 0);
+        if (::getsockname(socket_, reinterpret_cast<sockaddr*>(&address), &length) != 0) {
+            CloseSocket();
+            throw std::runtime_error("loopback UDP getsockname failed");
+        }
         port_ = ntohs(address.sin_port);
 #ifdef _WIN32
         u_long nonblocking = 1;
-        ASSERT_EQ(ioctlsocket(socket_, FIONBIO, &nonblocking), 0);
-#else
-        ASSERT_GE(fcntl(socket_, F_SETFL, O_NONBLOCK), 0);
-#endif
-    }
-    ~LoopbackReceiver() {
-        if (socket_ != kInvalidTestSocket) {
-#ifdef _WIN32
-            closesocket(socket_);
-            WSACleanup();
-#else
-            close(socket_);
-#endif
+        if (ioctlsocket(socket_, FIONBIO, &nonblocking) != 0) {
+            CloseSocket();
+            throw std::runtime_error("loopback UDP nonblocking setup failed");
         }
+#else
+        if (fcntl(socket_, F_SETFL, O_NONBLOCK) < 0) {
+            CloseSocket();
+            throw std::runtime_error("loopback UDP nonblocking setup failed");
+        }
+#endif
     }
+    ~LoopbackReceiver() { CloseSocket(); }
     std::uint16_t port() const { return port_; }
 
     std::vector<std::vector<std::uint8_t>> DrainFor(int timeout_ms = 80) {
@@ -121,6 +127,17 @@ public:
     }
 
 private:
+    void CloseSocket() {
+        if (socket_ == kInvalidTestSocket) return;
+#ifdef _WIN32
+        closesocket(socket_);
+        WSACleanup();
+#else
+        close(socket_);
+#endif
+        socket_ = kInvalidTestSocket;
+    }
+
     TestSocket socket_{kInvalidTestSocket};
     std::uint16_t port_{};
 };
