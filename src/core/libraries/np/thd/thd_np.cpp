@@ -414,23 +414,25 @@ s32 PS4_SYSV_ABI sig_create_ctx(const void*, void* cb, void* arg, unsigned* ctx)
     return 0;
 }
 s32 PS4_SYSV_ABI sig_delete_ctx(unsigned ctx) {
+    std::vector<std::string> candidates;
     std::vector<std::string> closed_peers;
     {
         std::lock_guard lk(g_sig_mu);
         g_sig_ctx.erase(ctx);
         for (auto it = g_conn.begin(); it != g_conn.end();) {
             if (it->second.ctx == ctx) {
-                closed_peers.push_back(it->second.online_id);
+                candidates.push_back(it->second.online_id);
                 it = g_conn.erase(it);
             } else {
                 ++it;
             }
         }
-        std::sort(closed_peers.begin(), closed_peers.end());
-        closed_peers.erase(std::unique(closed_peers.begin(), closed_peers.end()), closed_peers.end());
-        for (const std::string& online : closed_peers) {
+        std::sort(candidates.begin(), candidates.end());
+        candidates.erase(std::unique(candidates.begin(), candidates.end()), candidates.end());
+        for (const std::string& online : candidates) {
             if (has_live_connections_locked(online))
                 continue;
+            closed_peers.push_back(online);
             auto ti = g_transports.find(online);
             if (ti != g_transports.end() && !ti->second.matching2_active) {
                 if (ti->second.state == TransportState::Established)
