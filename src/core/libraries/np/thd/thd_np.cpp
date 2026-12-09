@@ -399,14 +399,23 @@ s32 PS4_SYSV_ABI sig_init(u64, int, int, u64) {
     return 0;
 }
 s32 PS4_SYSV_ABI sig_term() {
-    std::lock_guard lk(g_sig_mu);
-    for (auto& [online, t] : g_transports) {
-        if (t.state == TransportState::Established)
-            send_control_locked(t, SignalKind::Close, SignalReason::Deactivate);
+    std::vector<std::string> peers;
+    {
+        std::lock_guard lk(g_sig_mu);
+        for (auto& [online, t] : g_transports) {
+            if (t.state == TransportState::Established)
+                send_control_locked(t, SignalKind::Close, SignalReason::Deactivate);
+        }
+        for (const auto& [id, c] : g_conn)
+            peers.push_back(c.online_id);
+        g_sig_ctx.clear();
+        g_conn.clear();
+        g_transports.clear();
     }
-    g_sig_ctx.clear();
-    g_conn.clear();
-    g_transports.clear();
+    std::sort(peers.begin(), peers.end());
+    peers.erase(std::unique(peers.begin(), peers.end()), peers.end());
+    for (const std::string& peer : peers)
+        DispatchAfter(0, Prio::Signaling, [peer] { Matching2PeerClosed(peer); });
     return 0;
 }
 s32 PS4_SYSV_ABI sig_create_ctx(const void*, void* cb, void* arg, unsigned* ctx) {
