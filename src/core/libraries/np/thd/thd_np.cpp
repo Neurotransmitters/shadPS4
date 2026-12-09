@@ -83,6 +83,7 @@ std::mutex g_sig_mu;
 std::map<unsigned, SigCtx> g_sig_ctx;
 std::map<unsigned, Conn> g_conn;
 std::map<std::string, Transport> g_transports;
+std::map<std::string, std::uint64_t> g_transport_epoch_history;
 unsigned g_next_sig_ctx = 1;
 unsigned g_next_conn = 1;
 std::uint64_t g_next_transport_epoch = 1;
@@ -116,6 +117,7 @@ Transport& ensure_transport_locked(const std::string& online, std::uint32_t addr
         t.epoch = g_next_transport_epoch++;
         if (g_next_transport_epoch == 0)
             g_next_transport_epoch = 1;
+        g_transport_epoch_history[online] = t.epoch;
     }
     if (addr && port) {
         t.addr = addr;
@@ -272,6 +274,8 @@ void close_transport_locked(const std::string& online, int error, bool send_clos
         send_control_locked(t, SignalKind::Close, SignalReason::Deactivate);
     t.state = TransportState::Inactive;
     ++t.epoch;
+    g_transport_epoch_history[online] = t.epoch;
+    const std::uint64_t closing_epoch = t.epoch;
     for (auto& [id, c] : g_conn) {
         if (c.dead || c.online_id != online)
             continue;
@@ -284,10 +288,12 @@ void close_transport_locked(const std::string& online, int error, bool send_clos
     const bool notify = notify_matching2 && t.matching2_active;
     g_transports.erase(ti);
     if (notify)
-        DispatchAfter(0, Prio::Signaling, [online, error] {
-            Matching2TransportDead(online, error == kSigErrTimeout ? kM2ErrTimeout :
-                                          error == kSigErrTerminatedByMyself ? kM2ErrTerminatedByMyself :
-                                          kM2ErrTerminatedByPeer);
+        DispatchAfter(0, Prio::Signaling, [online, error, closing_epoch] {
+            Matching2TransportDead(online,
+                                   error == kSigErrTimeout ? kM2ErrTimeout :
+                                   error == kSigErrTerminatedByMyself ? kM2ErrTerminatedByMyself :
+                                   kM2ErrTerminatedByPeer,
+                                   closing_epoch);
         });
 }
 void signal_step(const std::string& online, std::uint64_t epoch) {
@@ -821,8 +827,8 @@ int SignalingTransportStatus(const std::string& online_id) {
 
 std::uint64_t SignalingTransportEpoch(const std::string& online_id) {
     std::lock_guard lk(g_sig_mu);
-    const auto* t = find_transport_locked(online_id);
-    return t ? t->epoch : 0;
+    const auto it = g_transport_epoch_history.find(online_id);
+    return it == g_transport_epoch_history.end() ? 0 : it->second;
 }
 
 void SignalingMatching2Connect(const std::string& online_id) {
