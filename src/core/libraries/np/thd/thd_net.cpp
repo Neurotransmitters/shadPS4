@@ -1606,4 +1606,13 @@ void RegisterNetCtl(Libraries::HleModuleDefinition& module) {
     module.AddLibrary("libSceNetCtl", 1, "libSceNetCtl").Export<&ctl_nat>("JO4yuTuMoKI");
 }
 
+#ifdef BB_THD_TESTING
+namespace Test {
+std::size_t P2pPortCount() {
+    std::lock_guard lk(g_net_mu);
+    return g_p2p_ports.size();
+}
+} // namespace Test
+#endif
+
 } // namespace BbThd
