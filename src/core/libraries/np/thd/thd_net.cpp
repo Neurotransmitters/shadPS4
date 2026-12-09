@@ -499,8 +499,7 @@ int g_ctl_next = 1;
 constexpr std::size_t kMaxDatagram = 65507;
 constexpr std::size_t kP2pSplitPayload = 1200;
 
-bool p2p_split_wanted(bool p2p, const void* bytes, std::size_t len, bool fits,
-                      std::uint32_t addr) {
+bool p2p_split_wanted(bool p2p, const void* bytes, std::size_t len, bool fits, std::uint32_t addr) {
     const auto* octets = reinterpret_cast<const std::uint8_t*>(&addr);
     const bool loopback = octets[0] == 127;
     return p2p && bytes && len > kP2pSplitPayload && fits && !loopback;
@@ -508,8 +507,7 @@ bool p2p_split_wanted(bool p2p, const void* bytes, std::size_t len, bool fits,
 
 // Bloodborne's P2P payload is a sequence of [kind][big-endian length][payload] chunks.
 // Return false for malformed/non-chunk data; callers then preserve it as one datagram.
-bool p2p_piece_ends(const std::uint8_t* data, std::size_t len,
-                    std::vector<std::size_t>& ends) {
+bool p2p_piece_ends(const std::uint8_t* data, std::size_t len, std::vector<std::size_t>& ends) {
     ends.clear();
     std::size_t at = 0;
     std::size_t start = 0;
@@ -893,9 +891,9 @@ int dgram_send(int s, const void* buf, std::uint64_t len, int flags, const SceSo
     if (trace_now(logs)) {
         char ip[32];
         write_ipv4(ip, sizeof(ip), to->addr);
-        Log("net: send %d -> %s:%u vport %u->%u: %llu bytes in %zu of %zu datagrams -> %lld",
-            s, ip, bswap16(to->port), sock.vport, dst_vport,
-            static_cast<unsigned long long>(len), sent, ends.size(), static_cast<long long>(n));
+        Log("net: send %d -> %s:%u vport %u->%u: %llu bytes in %zu of %zu datagrams -> %lld", s, ip,
+            bswap16(to->port), sock.vport, dst_vport, static_cast<unsigned long long>(len), sent,
+            ends.size(), static_cast<long long>(n));
     }
     if (!sent) {
         if (err == EAGAIN)
