@@ -354,8 +354,8 @@ void forget_room_locked() {
     SignalingReset();
 }
 
-// Our LeaveRoom (or the context going away): out of the server's room, DEAD for every member,
-// then 0x103 at +300 ms.
+// Our LeaveRoom (or the context going away): out of the server's room, DEAD immediately for
+// members without live signaling connections, otherwise after the final connection closes.
 void end_session_locked(const char* why) {
     if (!g.in_room && !g.leave_pending)
         return;
