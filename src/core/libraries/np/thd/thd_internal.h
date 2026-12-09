@@ -29,6 +29,10 @@ class SymbolsResolver;
 
 namespace BbThd {
 
+// BBHOST signaling is a raw datagram on the existing P2P UDP port.
+constexpr std::uint8_t kBbhostSignalMagic[4] = {0xfe, 'b', 'b', 's'};
+constexpr std::size_t kBbhostSignalPacketLen = 46;
+
 using Json = nlohmann::json;
 
 void Log(const char* format, ...) __attribute__((format(printf, 1, 2)));
