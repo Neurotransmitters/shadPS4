@@ -874,7 +874,6 @@ void SignalingControl(const std::uint8_t* data, std::size_t len, std::uint32_t a
     std::uint64_t nonce = 0;
     std::memcpy(&nonce, data + kSignalNonceAt, sizeof(nonce));
     std::vector<std::tuple<unsigned, unsigned, std::uint16_t, int, std::uint64_t>> events;
-    bool notify_dead = false;
     {
         std::lock_guard lk(g_sig_mu);
         Transport* t = find_transport_locked(from);
@@ -969,7 +968,6 @@ void SignalingControl(const std::uint8_t* data, std::size_t len, std::uint32_t a
                     events.emplace_back(c.ctx, cid, kEvPeerDeactivated, 0, c.epoch);
                 }
             } else {
-                notify_dead = t->matching2_active;
                 close_transport_locked(from, kSigErrTerminatedByPeer, false, true);
             }
             break;
@@ -979,7 +977,6 @@ void SignalingControl(const std::uint8_t* data, std::size_t len, std::uint32_t a
     }
     for (const auto& [ctx, conn, event, error, epoch] : events)
         queue_sig_event(ctx, conn, event, error, epoch);
-    (void)notify_dead;
 }
 
 void SignalingPeerKnown(std::uint16_t member_id) {
