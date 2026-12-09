@@ -546,10 +546,9 @@ void p2p_reader(std::shared_ptr<UdpPort> port) {
             std::vector<std::uint8_t> packet(buf, buf + n);
             const std::uint32_t peer_addr = sa.sin_addr.s_addr;
             const std::uint16_t peer_port = bswap16(sa.sin_port); // host order
-            DispatchAfter(0, Prio::Signaling,
-                          [packet = std::move(packet), peer_addr, peer_port] {
-                              SignalingControl(packet.data(), packet.size(), peer_addr, peer_port);
-                          });
+            DispatchAfter(0, Prio::Signaling, [packet = std::move(packet), peer_addr, peer_port] {
+                SignalingControl(packet.data(), packet.size(), peer_addr, peer_port);
+            });
             continue;
         }
         std::uint16_t src = 0, dst = 0;
@@ -1337,7 +1336,8 @@ bool P2pStun(const char* host, std::uint16_t sport, int timeout_ms, std::uint32_
 
 // BBHOST signaling shares the existing P2P UDP socket and relay, but is not a game
 // datagram: it must never receive the PS4 vport header added by dgram_send().
-bool P2pSignalSendTo(std::uint32_t addr, std::uint16_t port_host, const void* data, std::size_t len) {
+bool P2pSignalSendTo(std::uint32_t addr, std::uint16_t port_host, const void* data,
+                     std::size_t len) {
     if (!addr || !port_host || !data || len == 0 || len > 2048)
         return false;
     std::lock_guard lk(g_net_mu);
