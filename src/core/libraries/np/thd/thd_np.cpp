@@ -85,6 +85,7 @@ std::map<unsigned, Conn> g_conn;
 std::map<std::string, Transport> g_transports;
 unsigned g_next_sig_ctx = 1;
 unsigned g_next_conn = 1;
+std::uint64_t g_next_transport_epoch = 1;
 
 std::uint64_t sig_now_us() {
     return static_cast<std::uint64_t>(
@@ -110,8 +111,12 @@ Transport& ensure_transport_locked(const std::string& online, std::uint32_t addr
                                    std::uint16_t port = 0) {
     auto [it, inserted] = g_transports.try_emplace(online);
     Transport& t = it->second;
-    if (inserted)
+    if (inserted) {
         t.online_id = online;
+        t.epoch = g_next_transport_epoch++;
+        if (g_next_transport_epoch == 0)
+            g_next_transport_epoch = 1;
+    }
     if (addr && port) {
         t.addr = addr;
         t.port = port;
@@ -218,9 +223,9 @@ void start_stepping_locked(Transport& t) {
     DispatchAfter(kSignalStepMs, Prio::Signaling,
                   [online, epoch] { signal_step(online, epoch); });
 }
-void matching2_up_later(const std::string& online) {
+void matching2_up_later(const std::string& online, std::uint64_t epoch) {
     DispatchAfter(kM2EstablishDelayMs, Prio::Signaling,
-                  [online] { Matching2TransportUp(online); });
+                  [online, epoch] { Matching2TransportUp(online, epoch); });
 }
 void establish_locked(Transport& t, bool peer_activated_hint) {
     if (peer_activated_hint)
@@ -231,7 +236,7 @@ void establish_locked(Transport& t, bool peer_activated_hint) {
         send_control_locked(t, SignalKind::Established);
         set_transport_peer_status_locked(t.online_id, 2);
         if (t.matching2_active)
-            matching2_up_later(t.online_id);
+            matching2_up_later(t.online_id, t.epoch);
     }
     for (auto& [id, c] : g_conn) {
         if (c.dead || c.online_id != t.online_id)
@@ -801,6 +806,12 @@ int SignalingTransportStatus(const std::string& online_id) {
     return t ? transport_status(*t) : 0;
 }
 
+std::uint64_t SignalingTransportEpoch(const std::string& online_id) {
+    std::lock_guard lk(g_sig_mu);
+    const auto* t = find_transport_locked(online_id);
+    return t ? t->epoch : 0;
+}
+
 void SignalingMatching2Connect(const std::string& online_id) {
     if (online_id.empty())
         return;
@@ -808,7 +819,7 @@ void SignalingMatching2Connect(const std::string& online_id) {
     Transport& t = ensure_transport_locked(online_id);
     t.matching2_active = true;
     if (t.state == TransportState::Established) {
-        matching2_up_later(online_id);
+        matching2_up_later(online_id, it->second.epoch);
         return;
     }
     if (t.state == TransportState::Inactive || t.state == TransportState::WaitOffer)
