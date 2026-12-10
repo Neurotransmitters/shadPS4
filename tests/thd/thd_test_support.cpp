@@ -18,6 +18,7 @@ std::vector<Test::Scheduled> g_tasks;
 std::map<std::uint16_t, Peer> g_peers;
 std::uint32_t g_resolve_addr = 0;
 std::uint16_t g_resolve_port = 0;
+int g_p2p_port = 0;
 std::int64_t g_now_ms = 1000;
 }
 
@@ -140,8 +141,14 @@ void PollerStop() {}
 void SetSignalingGate() {}
 void HostExtra(Json&) {}
 std::string LocalAddrText() { return "127.0.0.1"; }
-int P2pPort() { return 0; }
-void SetP2pPortBound(int) {}
+int P2pPort() {
+    std::lock_guard lk(g_test_mu);
+    return g_p2p_port;
+}
+void SetP2pPortBound(int port) {
+    std::lock_guard lk(g_test_mu);
+    g_p2p_port = port;
+}
 
 namespace Test {
 void Reset() {
@@ -150,6 +157,7 @@ void Reset() {
     g_peers.clear();
     g_resolve_addr = 0;
     g_resolve_port = 0;
+    g_p2p_port = 0;
     g_now_ms = 1000;
 }
 void RunImmediate() {
