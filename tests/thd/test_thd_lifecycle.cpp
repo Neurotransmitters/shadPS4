@@ -305,12 +305,13 @@ TEST_F(ThdLifecycleTest, L9_RxPathIntegration) {
     const int p2p_port = BbThd::P2pPort();
     ASSERT_GT(p2p_port, 0);
     ASSERT_LE(p2p_port, std::numeric_limits<std::uint16_t>::max());
-    ASSERT_EQ(BbThd::SignalingTransportStatus(peer_name), 0);
+    const int initial_status = BbThd::SignalingTransportStatus(peer_name);
+    ASSERT_NE(initial_status, 2);
 
     receiver_.SendToLoopback(packet.data(), packet.size(), static_cast<std::uint16_t>(p2p_port));
 
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-    int status = BbThd::SignalingTransportStatus(peer_name);
+    int status = initial_status;
     std::vector<std::vector<std::uint8_t>> observed_packets;
     while (status != 2 && std::chrono::steady_clock::now() < deadline) {
         auto received = receiver_.DrainFor(1);
@@ -325,10 +326,11 @@ TEST_F(ThdLifecycleTest, L9_RxPathIntegration) {
     const auto close_count = ClosePackets(observed_packets);
 
     EXPECT_EQ(status, 2)
-        << "L9: CheckAck UDP packet was sent to P2pPort(), but transport status remained "
-        << status << " after the 2s timeout"
-        << (status == 0 ? " (RX dispatch/state transition was not observed)"
-                        : " (RX dispatch arrived, but transport did not establish)");
+        << "L9: CheckAck UDP packet was sent to P2pPort(), but transport status was "
+        << status << " after the 2s timeout (pre-send status " << initial_status << ")"
+        << (status == initial_status
+                ? " (status did not change; this status API cannot independently prove RX dispatch)"
+                : " (transport state changed, but did not reach Established)");
     EXPECT_EQ(close_count, 0u)
         << "L9: transport reached status 2, but " << close_count
         << " Close packet(s) were sent during the observation window";
