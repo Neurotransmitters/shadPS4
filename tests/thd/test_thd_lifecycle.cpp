@@ -316,6 +316,8 @@ TEST_F(ThdLifecycleTest, L9_RxPathIntegration) {
     while (status != 2 && std::chrono::steady_clock::now() < deadline) {
         auto received = receiver_.DrainFor(1);
         observed_packets.insert(observed_packets.end(), received.begin(), received.end());
+        // The test dispatcher is manually pumped; this does not prove the UDP packet arrived.
+        BbThd::Test::RunImmediate();
         status = BbThd::SignalingTransportStatus(peer_name);
         if (status != 2)
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
