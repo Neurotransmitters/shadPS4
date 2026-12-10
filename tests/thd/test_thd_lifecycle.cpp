@@ -268,6 +268,34 @@ public:
 };
 } // namespace
 
+TEST_F(ThdLifecycleTest, L1_EstablishSetsTransportStatusWithoutClose) {
+    const unsigned ctx = CreateContext();
+    const unsigned conn = Activate(ctx);
+    ASSERT_NE(conn, 0u);
+
+    Establish();
+
+    EXPECT_EQ(BbThd::SignalingTransportStatus("RemoteHunter"), 2);
+    auto packets = receiver_.DrainFor();
+    EXPECT_EQ(ClosePackets(packets), 0u);
+}
+
+TEST_F(ThdLifecycleTest, L2_TwoConnectionsKeepTransportEpochUnchanged) {
+    const unsigned ctx_a = CreateContext();
+    const unsigned ctx_b = CreateContext();
+    const unsigned conn_a = Activate(ctx_a);
+    const unsigned conn_b = Activate(ctx_b);
+    ASSERT_NE(conn_a, conn_b);
+
+    const auto epoch_before = BbThd::SignalingTransportEpoch("RemoteHunter");
+    ASSERT_NE(epoch_before, 0u);
+    Establish();
+
+    EXPECT_EQ(BbThd::SignalingTransportEpoch("RemoteHunter"), epoch_before);
+    auto packets = receiver_.DrainFor();
+    EXPECT_EQ(ClosePackets(packets), 0u);
+}
+
 TEST_F(ThdLifecycleTest, L4_DeactivatingOneOfTwoConnectionsDoesNotCloseSharedTransport) {
     const unsigned ctx_a = CreateContext();
     const unsigned ctx_b = CreateContext();
@@ -278,6 +306,7 @@ TEST_F(ThdLifecycleTest, L4_DeactivatingOneOfTwoConnectionsDoesNotCloseSharedTra
 
     EXPECT_EQ(sig_deactivate_(ctx_a, conn_a), 0);
     BbThd::Test::RunImmediate();
+    EXPECT_EQ(BbThd::SignalingTransportStatus("RemoteHunter"), 2);
     auto after_first = receiver_.DrainFor();
     EXPECT_EQ(ClosePackets(after_first), 0u);
 
@@ -304,6 +333,21 @@ TEST_F(ThdLifecycleTest, L5_Matching2OwnershipKeepsTransportUntilMatching2Stops)
     EXPECT_EQ(ClosePackets(after_matching2_stop), 1u);
 }
 
+
+TEST_F(ThdLifecycleTest, L7_DeactivateAndMatching2StopCloseTransportOnce) {
+    const unsigned ctx = CreateContext();
+    const unsigned conn = Activate(ctx);
+    BbThd::SignalingMatching2Connect("RemoteHunter");
+    receiver_.DrainFor();
+    Establish();
+
+    EXPECT_EQ(sig_deactivate_(ctx, conn), 0);
+    EXPECT_FALSE(BbThd::SignalingMatching2Stop("RemoteHunter"));
+
+    auto packets = receiver_.DrainFor();
+    EXPECT_EQ(ClosePackets(packets), 1u);
+    EXPECT_EQ(BbThd::SignalingTransportStatus("RemoteHunter"), 0);
+}
 
 TEST_F(ThdLifecycleTest, L8_TerminationAndLastSocketCloseLeaveNoOwnedState) {
     const unsigned ctx = CreateContext();
