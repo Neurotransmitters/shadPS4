@@ -18,7 +18,8 @@ std::vector<Test::Scheduled> g_tasks;
 std::map<std::uint16_t, Peer> g_peers;
 std::uint32_t g_resolve_addr = 0;
 std::uint16_t g_resolve_port = 0;
-int g_p2p_port = 0;
+int g_p2p_bound = 0;
+constexpr int kTestConfiguredP2pPort = 3658; // Must match Config::p2p_port default in thd_internal.h.
 std::int64_t g_now_ms = 1000;
 }
 
@@ -143,11 +144,12 @@ void HostExtra(Json&) {}
 std::string LocalAddrText() { return "127.0.0.1"; }
 int P2pPort() {
     std::lock_guard lk(g_test_mu);
-    return g_p2p_port;
+    const int bound = g_p2p_bound;
+    return bound > 0 ? bound : kTestConfiguredP2pPort;
 }
 void SetP2pPortBound(int port) {
     std::lock_guard lk(g_test_mu);
-    g_p2p_port = port;
+    g_p2p_bound = port;
 }
 
 namespace Test {
@@ -157,7 +159,7 @@ void Reset() {
     g_peers.clear();
     g_resolve_addr = 0;
     g_resolve_port = 0;
-    g_p2p_port = 0;
+    g_p2p_bound = 0;
     g_now_ms = 1000;
 }
 void RunImmediate() {
