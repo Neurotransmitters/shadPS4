@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <stdexcept>
 #include <thread>
 #include <vector>
@@ -105,6 +106,26 @@ public:
     }
     ~LoopbackReceiver() { CloseSocket(); }
     std::uint16_t port() const { return port_; }
+
+    void SendToLoopback(const void* data, std::size_t size, std::uint16_t destination_port) {
+        sockaddr_in destination{};
+        destination.sin_family = AF_INET;
+        destination.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        destination.sin_port = htons(destination_port);
+#ifdef _WIN32
+        const int sent = sendto(socket_, reinterpret_cast<const char*>(data),
+                                static_cast<int>(size), 0,
+                                reinterpret_cast<const sockaddr*>(&destination),
+                                sizeof(destination));
+        if (sent != static_cast<int>(size))
+#else
+        const auto sent = sendto(socket_, data, size, 0,
+                                 reinterpret_cast<const sockaddr*>(&destination),
+                                 sizeof(destination));
+        if (sent != static_cast<ssize_t>(size))
+#endif
+            throw std::runtime_error("loopback UDP send failed");
+    }
 
     std::vector<std::vector<std::uint8_t>> DrainFor(int timeout_ms = 80) {
         std::vector<std::vector<std::uint8_t>> packets;
@@ -267,6 +288,51 @@ public:
     }
 };
 } // namespace
+
+TEST_F(ThdLifecycleTest, L9_RxPathIntegration) {
+    const unsigned ctx = CreateContext();
+    const unsigned conn = Activate(ctx);
+    ASSERT_NE(conn, 0u);
+
+    std::array<std::uint8_t, BbThd::kBbhostSignalPacketLen> packet{};
+    std::memcpy(packet.data(), BbThd::kBbhostSignalMagic, sizeof(BbThd::kBbhostSignalMagic));
+    packet[4] = 0x14; // CheckAck
+    constexpr char peer_name[] = "RemoteHunter";
+    std::memcpy(packet.data() + 6, peer_name, sizeof(peer_name) - 1);
+    const auto local = BbThd::OnlineId();
+    std::memcpy(packet.data() + 22, local.data(), std::min<std::size_t>(16, local.size()));
+
+    const int p2p_port = BbThd::P2pPort();
+    ASSERT_GT(p2p_port, 0);
+    ASSERT_LE(p2p_port, std::numeric_limits<std::uint16_t>::max());
+    ASSERT_EQ(BbThd::SignalingTransportStatus(peer_name), 0);
+
+    receiver_.SendToLoopback(packet.data(), packet.size(), static_cast<std::uint16_t>(p2p_port));
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    int status = BbThd::SignalingTransportStatus(peer_name);
+    std::vector<std::vector<std::uint8_t>> observed_packets;
+    while (status != 2 && std::chrono::steady_clock::now() < deadline) {
+        auto received = receiver_.DrainFor(1);
+        observed_packets.insert(observed_packets.end(), received.begin(), received.end());
+        status = BbThd::SignalingTransportStatus(peer_name);
+        if (status != 2)
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+
+    auto tail = receiver_.DrainFor();
+    observed_packets.insert(observed_packets.end(), tail.begin(), tail.end());
+    const auto close_count = ClosePackets(observed_packets);
+
+    EXPECT_EQ(status, 2)
+        << "L9: CheckAck UDP packet was sent to P2pPort(), but transport status remained "
+        << status << " after the 2s timeout"
+        << (status == 0 ? " (RX dispatch/state transition was not observed)"
+                        : " (RX dispatch arrived, but transport did not establish)");
+    EXPECT_EQ(close_count, 0u)
+        << "L9: transport reached status 2, but " << close_count
+        << " Close packet(s) were sent during the observation window";
+}
 
 TEST_F(ThdLifecycleTest, L1_EstablishSetsTransportStatusWithoutClose) {
     const unsigned ctx = CreateContext();
