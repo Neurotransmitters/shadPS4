@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <algorithm>
-#include <chrono>
 #include <cctype>
+#include <chrono>
 #include <cstring>
 #include <fmt/format.h>
 #include "common/elf_info.h"
@@ -117,7 +117,8 @@ bool NpHandler::ConnectUserById(s32 user_id) {
                            [](unsigned char c) { return !std::isspace(c); });
     };
     if (!has_non_whitespace(u->shadnet_npid) || !has_non_whitespace(u->shadnet_password)) {
-        LOG_WARNING(NpHandler, "user_id={} ('{}') shadNet enabled but credentials missing, skipping",
+        LOG_WARNING(NpHandler,
+                    "user_id={} ('{}') shadNet enabled but credentials missing, skipping",
                     u->user_id, u->user_name);
         return false;
     }

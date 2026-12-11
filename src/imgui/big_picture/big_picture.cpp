@@ -231,8 +231,8 @@ static void MajkaStartNetworkTest() {
         switch (probe.result) {
         case ShadNet::ProbeResult::Ok:
             ok = true;
-            result = fmt::format("shadNet reachable: {}:{}; {}. Credentials are not tested.",
-                                 host, port, probe.detail);
+            result = fmt::format("shadNet reachable: {}:{}; {}. Credentials are not tested.", host,
+                                 port, probe.detail);
             break;
         case ShadNet::ProbeResult::Unreachable:
             result = fmt::format("shadNet probe failed for {}:{} — {}", host, port, probe.detail);
@@ -337,9 +337,8 @@ static bool MajkaValidEndpoint(const std::string& value, bool target) {
         if (colon == 0)
             return false;
         const auto portText = rest.substr(colon + 1);
-        if (portText.empty() ||
-            !std::all_of(portText.begin(), portText.end(),
-                         [](unsigned char c) { return std::isdigit(c); }))
+        if (portText.empty() || !std::all_of(portText.begin(), portText.end(),
+                                             [](unsigned char c) { return std::isdigit(c); }))
             return false;
         try {
             const auto port = std::stoul(portText);
@@ -526,24 +525,24 @@ static void DrawMajkaProfilesPage() {
         ImGui::SetNextItemWidth(-1);
         InputTextString("##majka_password", &user->shadnet_password, ImGuiInputTextFlags_Password);
         ImGui::Checkbox("Enable shadNet for this profile", &user->shadnet_enabled);
-        ImGui::TextDisabled("Authentication server: %s", EmulatorSettings.GetShadNetServer().c_str());
+        ImGui::TextDisabled("Authentication server: %s",
+                            EmulatorSettings.GetShadNetServer().c_str());
         ImGui::TextDisabled("Web API server: %s",
                             EmulatorSettings.GetShadNetWebApiServer().c_str());
         if (ImGui::Button("Save Profile")) {
-            if (user->shadnet_enabled &&
-                (!MajkaHasNonWhitespace(user->shadnet_npid) ||
-                 !MajkaHasNonWhitespace(user->shadnet_password))) {
+            if (user->shadnet_enabled && (!MajkaHasNonWhitespace(user->shadnet_npid) ||
+                                          !MajkaHasNonWhitespace(user->shadnet_password))) {
                 majkaNetworkMessage =
                     "Cannot enable shadNet for this profile: enter both NPID and password.";
             } else {
-                const auto first = std::find_if_not(
-                    user->shadnet_npid.begin(), user->shadnet_npid.end(),
-                    [](unsigned char c) { return std::isspace(c); });
-                const auto last = std::find_if_not(
-                    user->shadnet_npid.rbegin(), user->shadnet_npid.rend(),
-                    [](unsigned char c) { return std::isspace(c); }).base();
-                user->shadnet_npid =
-                    first < last ? std::string(first, last) : std::string{};
+                const auto first =
+                    std::find_if_not(user->shadnet_npid.begin(), user->shadnet_npid.end(),
+                                     [](unsigned char c) { return std::isspace(c); });
+                const auto last =
+                    std::find_if_not(user->shadnet_npid.rbegin(), user->shadnet_npid.rend(),
+                                     [](unsigned char c) { return std::isspace(c); })
+                        .base();
+                user->shadnet_npid = first < last ? std::string(first, last) : std::string{};
                 manager.Save();
                 majkaNetworkMessage = user->shadnet_enabled
                                           ? "shadNet credentials saved for this profile. "
@@ -676,7 +675,8 @@ static void DrawMajkaOverridesPage() {
             ImGui::TableSetColumnIndex(2);
             ImGui::SetNextItemWidth(-1);
             InputTextString("##target", &row.target);
-            if (ImGui::IsItemActivated()) majkaSelectedOverride = i;
+            if (ImGui::IsItemActivated())
+                majkaSelectedOverride = i;
             ImGui::PopID();
         }
         ImGui::EndTable();
