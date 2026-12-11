@@ -1,16 +1,18 @@
 # Majka GUI — pinned project requirements
 
 ## Project role
-- **Majka** is a required subproject of **Fight Club**. Fight Club work stays paused until Majka's launcher and network path work.
+- **Majka** is its own named launcher project. The next project may build on it later, but Majka screens, branding, window titles, and user-facing text must never mention that other project.
 - Majka is the shadPS4 Big Picture launcher experience, not a separate heavy launcher process.
 - Keep the existing original branch `test/thd-majka-harness` untouched. Work only on `work/majka-launcher-integration`.
 
 ## Product and visual direction
 - Preserve the useful shadPS4 Qt Launcher functionality while giving Majka its own identity and layout.
-- Brand: **MAJKA**; Bloodborne / Yharnam inspired, dark charcoal and restrained burgundy, readable ivory text.
+- Brand: **MAJKA** only; Bloodborne / Yharnam inspired, dark charcoal and restrained burgundy, readable ivory text. No slogans or labels referencing another project.
+- All Majka UI text, navigation, dialogs, and submenus are English, regardless of the configured console language. Keep the console-language selector itself available for game/emulator compatibility.
 - Modern, clear, controller- and keyboard-friendly navigation.
 - Keep rendering inexpensive: no mandatory animated backgrounds, blur, translucent stacks, heavy shaders, or large always-running widgets.
 - Main navigation: Home, Games, Profiles, Network, Host Override, Settings.
+- The Big Picture font and UI are pinned to English (US) while the console language setting remains independently configurable.
 - Network and Host Override must be first-class screens, not hidden in an experimental settings list.
 
 ## Required first-stage functionality
