@@ -916,6 +916,21 @@ static s32 RunRealHttpRequest(const SendRequestPlan& plan_in, HttpResponse& out_
         // Add THD credentials to a per-request copy. Redirects must not carry the token
         // to another host, and the headers must not accumulate across redirect iterations.
         auto request_headers = plan.headers;
+
+        // Host Override changes the destination used for DNS and TLS. Keep an explicit Host
+        // header supplied by the game in sync with that rewritten destination as well.
+        std::string host_header_value = plan.host;
+        const bool default_port = (plan.scheme == "https" && plan.port == 443) ||
+                                  (plan.scheme == "http" && plan.port == 80);
+        if (!default_port) {
+            host_header_value += ":" + std::to_string(plan.port);
+        }
+        for (auto& [key, value] : request_headers) {
+            if (HeaderNameMatches(key, "Host")) {
+                value = host_header_value;
+            }
+        }
+
         if (BbThd::Enabled()) {
             BbThd::AddGameHeaders(request_headers, plan.host, plan.port);
         }
