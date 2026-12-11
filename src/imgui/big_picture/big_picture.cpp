@@ -314,7 +314,10 @@ static void MajkaStartThdTest() {
         std::string result =
             line("THD account web HTTPS 443 (reachability only)", probe.authentication.reachable,
                  probe.authentication.detail) +
-            "\n" + line("Game API HTTPS 20443", probe.game_api.reachable, probe.game_api.detail) +
+            "\n" + line("Game API HTTPS 443 /bb-eu/ss.info", probe.game_api.reachable,
+                         probe.game_api.detail) +
+            "\n" + line("Alternate game API HTTPS 20443", probe.game_api_20443.reachable,
+                         probe.game_api_20443.detail) +
             "\n" +
             line("Session API HTTPS 18671", probe.session_api.reachable, probe.session_api.detail) +
             "\n" + line("STUN UDP 3478", probe.stun_reachable, probe.stun_detail) + "\n" +
@@ -955,8 +958,7 @@ static void DrawMajkaOverridesPage() {
         majkaTitleId = "CUSA03173";
         majkaOverridesPerGame = true;
         majkaOverrideRows = {
-            {"https://ss4.scej-network.jp:20443", "https://thehuntersdream.com:20443", true},
-            {"ss4.scej-network.jp", "https://thehuntersdream.com:20443", true},
+            {"*.scej-network.jp", "https://thehuntersdream.com", true},
             {"bb-playlog-test.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
             {"bb-playlog-prod.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
         };
@@ -968,9 +970,10 @@ static void DrawMajkaOverridesPage() {
         MajkaLoadOverrides();
     if (!majkaNetworkMessage.empty())
         ImGui::TextWrapped("%s", majkaNetworkMessage.c_str());
-    ImGui::TextDisabled("Classic shadPS4 routes all four hosts to HTTPS 20443. The THD backend "
-                        "uses HTTPS 18671 for play-log uploads. Per-game rules replace the global "
-                        "list; restart after saving.");
+    ImGui::TextDisabled("Classic shadPS4 uses four explicit redirects to HTTPS 20443. The THD "
+                        "backend uses *.scej-network.jp -> HTTPS 443 and play-log hosts -> HTTPS "
+                        "18671, with X-BB-Token and ruleset headers. Per-game rules replace global "
+                        "rules; restart after saving.");
 }
 
 static void DrawMajkaHomePage() {
