@@ -66,7 +66,8 @@ ShadNetClient::~ShadNetClient() {
 
 void ShadNetClient::Start(const std::string& host, u16 port, const std::string& npid,
                           const std::string& password, const std::string& token,
-                          const std::string& title_id, const std::string& title_name) {
+                          const std::string& title_id, const std::string& title_name,
+                          bool appear_offline) {
     m_host = host;
     m_port = port;
     m_npid = npid;
@@ -74,6 +75,7 @@ void ShadNetClient::Start(const std::string& host, u16 port, const std::string& 
     m_token = token;
     m_title_id = title_id;
     m_title_name = title_name;
+    m_appear_offline = appear_offline;
     m_terminate = false;
     m_thread_connect = std::thread(&ShadNetClient::ConnectThread, this);
 }
