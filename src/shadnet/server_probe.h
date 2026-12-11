@@ -60,6 +60,7 @@ ShadNetLoginProbeInfo ProbeShadNetLogin(const std::string& host, u16 port, const
 
 struct ThdProbeInfo {
     HttpProbeInfo game_api;
+    HttpProbeInfo game_api_20443;
     HttpProbeInfo session_api;
     HttpProbeInfo authentication;
     HttpProbeInfo session_authentication;
