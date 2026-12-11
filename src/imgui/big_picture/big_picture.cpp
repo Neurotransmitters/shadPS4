@@ -3,7 +3,12 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bit>
+#include <cerrno>
+#include <cstring>
+#include <mutex>
+#include <thread>
 #include <fstream>
 #include <stb_image.h>
 #include <nlohmann/json.hpp>
@@ -24,6 +29,11 @@
 #include "imgui/imgui_std.h"
 #include "imgui/renderer/font_stack.h"
 #include "sdl_window.h"
+#include "shadnet/client.h"
+#ifndef _WIN32
+#include <fcntl.h>
+#include <sys/select.h>
+#endif
 
 namespace BigPictureMode {
 
@@ -145,6 +155,123 @@ static std::string majkaTitleId = "CUSA03173";
 static int majkaSelectedOverride = -1;
 static int majkaSelectedUser = 1000;
 static std::string majkaNetworkMessage;
+static std::atomic<int> majkaNetTestState{0}; // 0 idle, 1 running, 2 reachable, -1 failed
+static std::mutex majkaNetTestMutex;
+static std::string majkaNetTestResult;
+static std::thread majkaNetTestThread;
+
+static bool MajkaProbeTcp(const std::string& host, const std::string& port, std::string& error) {
+#ifdef _WIN32
+    WSADATA wsa{};
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
+        error = "Winsock initialization failed.";
+        return false;
+    }
+#endif
+    addrinfo hints{};
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    addrinfo* addresses = nullptr;
+    const int resolved = getaddrinfo(host.c_str(), port.c_str(), &hints, &addresses);
+    if (resolved != 0) {
+#ifdef _WIN32
+        error = "DNS lookup failed (code " + std::to_string(resolved) + ").";
+        WSACleanup();
+#else
+        error = std::string("DNS lookup failed: ") + gai_strerror(resolved);
+#endif
+        return false;
+    }
+
+    bool connected = false;
+    error = "Could not connect to " + host + ":" + port + ".";
+    for (addrinfo* address = addresses; address && !connected; address = address->ai_next) {
+        ShadSocketHandle sock = ::socket(address->ai_family, address->ai_socktype, address->ai_protocol);
+        if (sock == SHAD_INVALID_SOCK) continue;
+#ifdef _WIN32
+        u_long nonblocking = 1;
+        ioctlsocket(sock, FIONBIO, &nonblocking);
+#else
+        const int oldFlags = fcntl(sock, F_GETFL, 0);
+        if (oldFlags >= 0) fcntl(sock, F_SETFL, oldFlags | O_NONBLOCK);
+#endif
+        const int rc = ::connect(sock, address->ai_addr, static_cast<socklen_t>(address->ai_addrlen));
+        bool ready = (rc == 0);
+        if (!ready) {
+#ifdef _WIN32
+            const int connectError = WSAGetLastError();
+            const bool inProgress = connectError == WSAEWOULDBLOCK || connectError == WSAEINPROGRESS;
+#else
+            const bool inProgress = errno == EINPROGRESS;
+#endif
+            if (inProgress) {
+                fd_set writeSet;
+                FD_ZERO(&writeSet);
+                FD_SET(sock, &writeSet);
+                timeval timeout{3, 0};
+#ifdef _WIN32
+                const int selected = select(0, nullptr, &writeSet, nullptr, &timeout);
+#else
+                const int selected = select(sock + 1, nullptr, &writeSet, nullptr, &timeout);
+#endif
+                if (selected > 0 && FD_ISSET(sock, &writeSet)) {
+                    int socketError = 0;
+#ifdef _WIN32
+                    int errorLength = sizeof(socketError);
+#else
+                    socklen_t errorLength = sizeof(socketError);
+#endif
+                    if (getsockopt(sock, SOL_SOCKET, SO_ERROR,
+#ifdef _WIN32
+                                   reinterpret_cast<char*>(&socketError),
+#else
+                                   &socketError,
+#endif
+                                   &errorLength) == 0 && socketError == 0) {
+                        ready = true;
+                    }
+                }
+            }
+        }
+        SHAD_CLOSE(sock);
+        connected = ready;
+    }
+    freeaddrinfo(addresses);
+#ifdef _WIN32
+    WSACleanup();
+#endif
+    if (connected) {
+        error = "TCP reachable: " + host + ":" + port + ". Credentials are not tested by this probe.";
+    }
+    return connected;
+}
+
+static void MajkaStartNetworkTest() {
+    if (majkaNetTestState.load() == 1) return;
+    if (majkaNetTestThread.joinable()) majkaNetTestThread.join();
+    std::string endpoint = EmulatorSettings.GetShadNetServer();
+    std::string host = endpoint;
+    std::string port = "31313";
+    const auto colon = endpoint.rfind(':');
+    if (colon != std::string::npos && endpoint.find(']') == std::string::npos) {
+        host = endpoint.substr(0, colon);
+        port = endpoint.substr(colon + 1);
+    }
+    majkaNetTestState.store(1);
+    {
+        std::lock_guard lock(majkaNetTestMutex);
+        majkaNetTestResult = "Testing DNS and TCP reachability...";
+    }
+    majkaNetTestThread = std::thread([host = std::move(host), port = std::move(port)] {
+        std::string result;
+        const bool ok = MajkaProbeTcp(host, port, result);
+        {
+            std::lock_guard lock(majkaNetTestMutex);
+            majkaNetTestResult = std::move(result);
+        }
+        majkaNetTestState.store(ok ? 2 : -1);
+    });
+}
 
 static std::filesystem::path MajkaOverridesPath() {
     const auto userDir = Common::FS::GetUserPath(Common::FS::PathType::UserDir);
@@ -321,11 +448,19 @@ static void DrawMajkaNetworkPage() {
         EmulatorSettings.Save();
         majkaNetworkMessage = "Network settings saved.";
     }
+    ImGui::SameLine();
+    if (ImGui::Button("Test shadNet TCP")) MajkaStartNetworkTest();
+    const int testState = majkaNetTestState.load();
+    if (testState == 1) ImGui::TextDisabled("Network test running...");
+    {
+        std::lock_guard lock(majkaNetTestMutex);
+        if (!majkaNetTestResult.empty()) ImGui::TextWrapped("%s", majkaNetTestResult.c_str());
+    }
     if (!majkaNetworkMessage.empty()) {
         ImGui::TextWrapped("%s", majkaNetworkMessage.c_str());
     }
     ImGui::Separator();
-    ImGui::TextWrapped("Credentials are managed under Profiles. The launcher does not request Discord credentials.");
+    ImGui::TextWrapped("This probe checks DNS + TCP reachability on the configured shadNet port only; it does not attempt a second login or validate the password. The emulator performs the actual shadNet authentication when the game starts. No Discord credentials are requested.");
 }
 
 static void DrawMajkaProfilesPage() {
@@ -818,6 +953,7 @@ void Launch(char* executableName, bool sameProcess) {
         SDL_RenderPresent(renderer);
     }
 
+    if (majkaNetTestThread.joinable()) majkaNetTestThread.join();
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
