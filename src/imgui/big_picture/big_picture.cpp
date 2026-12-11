@@ -303,7 +303,7 @@ static void MajkaLoadOverrides() {
     majkaOverrideRows.clear();
     if (majkaOverridesPerGame && !MajkaValidTitleId(majkaTitleId)) {
         majkaNetworkMessage = "Invalid title ID. Expected four capital letters followed by five digits.";
-        majkaOverridesLoaded = false;
+        majkaOverridesLoaded = true;
         return;
     }
     const auto path = MajkaOverridesPath();
@@ -496,6 +496,9 @@ static void DrawMajkaProfilesPage() {
     ImGui::Separator();
     auto& manager = UserManagement;
     const auto& users = manager.GetAllUsers();
+    if (auto* primary = manager.GetUserByPlayerIndex(1); primary && majkaSelectedUser == 1000) {
+        majkaSelectedUser = primary->user_id;
+    }
     if (users.empty()) {
         ImGui::TextDisabled("No local user profiles are available.");
         return;
