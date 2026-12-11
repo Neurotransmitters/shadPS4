@@ -716,8 +716,7 @@ ThdProbeInfo ProbeTheHuntersDream(const std::string& token, const std::string& e
     ProbePlatformInit();
     ThdProbeInfo info;
     info.game_api = ProbeThdGameApi("https://thehuntersdream.com", timeout_ms);
-    info.game_api_20443 =
-        ProbeThdGameApi("https://thehuntersdream.com:20443", timeout_ms);
+    info.game_api_20443 = ProbeThdGameApi("https://thehuntersdream.com:20443", timeout_ms);
     info.authentication = ProbeThdHttps("https://thehuntersdream.com", "/", timeout_ms);
     info.session_api = ProbeThdHttps("https://thehuntersdream.com:18671", "/", timeout_ms);
     info.stun_reachable = ProbeThdStun(info.stun_detail, timeout_ms);
