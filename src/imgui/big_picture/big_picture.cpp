@@ -13,6 +13,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include <ImGuiFileDialog.h>
 #include <nlohmann/json.hpp>
@@ -54,25 +55,27 @@ SDL_Renderer* renderer;
 
 namespace {
 
-int InputTextStringResizeCallback(ImGuiInputTextCallbackData* data) {
-    if (data->EventFlag == ImGuiInputTextFlags_CallbackResize) {
-        auto* value = static_cast<std::string*>(data->UserData);
-        IM_ASSERT(data->Buf == value->c_str());
-        value->resize(static_cast<size_t>(data->BufTextLen));
-        data->Buf = value->data();
-    }
-    return 0;
-}
-
 bool InputTextString(const char* label, std::string* value,
                      ImGuiInputTextFlags flags = ImGuiInputTextFlags_None) {
     if (value == nullptr) {
         return false;
     }
-    value->reserve(value->capacity() + 1);
-    return ImGui::InputText(label, value->data(), value->capacity() + 1,
-                            flags | ImGuiInputTextFlags_CallbackResize,
-                            InputTextStringResizeCallback, value);
+
+    // Use a real writable buffer for ImGui instead of exposing std::string's spare capacity.
+    // This also avoids growing the string's capacity by one byte on every frame.
+    constexpr size_t minBufferSize = 8192;
+    const size_t bufferSize = std::max(value->size() + 1, minBufferSize);
+    std::vector<char> buffer(bufferSize, '\\0');
+    if (!value->empty()) {
+        std::memcpy(buffer.data(), value->data(), value->size());
+    }
+
+    if (!ImGui::InputText(label, buffer.data(), buffer.size(), flags)) {
+        return false;
+    }
+
+    *value = buffer.data();
+    return true;
 }
 
 std::filesystem::path UpdateChecker(const std::string sceItem, std::filesystem::path game_folder) {
