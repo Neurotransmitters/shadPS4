@@ -194,8 +194,10 @@ static void MajkaStartNetworkTest() {
     if (colon != std::string::npos && endpoint.find(']') == std::string::npos) {
         host = endpoint.substr(0, colon);
         try {
-            const auto parsed_port = std::stoul(endpoint.substr(colon + 1));
-            if (parsed_port == 0 || parsed_port > 65535) {
+            const std::string port_text = endpoint.substr(colon + 1);
+            size_t parsed_chars = 0;
+            const auto parsed_port = std::stoul(port_text, &parsed_chars);
+            if (parsed_chars != port_text.size() || parsed_port == 0 || parsed_port > 65535) {
                 std::lock_guard lock(majkaNetTestMutex);
                 majkaNetTestResult = "Invalid shadNet server port. Expected 1-65535.";
                 majkaNetTestState.store(-1);
@@ -208,6 +210,13 @@ static void MajkaStartNetworkTest() {
             majkaNetTestState.store(-1);
             return;
         }
+    }
+
+    if (host.empty()) {
+        std::lock_guard lock(majkaNetTestMutex);
+        majkaNetTestResult = "shadNet server address is empty.";
+        majkaNetTestState.store(-1);
+        return;
     }
 
     majkaNetTestState.store(1);
@@ -463,7 +472,7 @@ static void DrawMajkaNetworkPage() {
         majkaNetworkMessage = "Network settings saved.";
     }
     ImGui::SameLine();
-    if (ImGui::Button("Test shadNet TCP"))
+    if (ImGui::Button("Test shadNet Connection"))
         MajkaStartNetworkTest();
     const int testState = majkaNetTestState.load();
     if (testState == 1)
