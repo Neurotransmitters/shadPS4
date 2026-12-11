@@ -338,9 +338,9 @@ bool NpGet(const std::string& path, Json& out, std::string& error, int timeout_m
 void AddGameHeaders(std::vector<std::pair<std::string, std::string>>& headers,
                     std::string_view host, std::uint16_t port) {
     // Never send a THD account token to unrelated sceHttp destinations (for example, a
-    // redirect to a CDN). The game-server endpoint is the THD account host on port 20443.
+    // redirect to a CDN). Bloodborne's game API uses 20443; play-log uploads use 18671.
     const std::string thd_host = HostOf(Cfg().auth_base);
-    if (port != 20443 || host.size() != thd_host.size() ||
+    if ((port != 20443 && port != 18671) || host.size() != thd_host.size() ||
         !std::equal(host.begin(), host.end(), thd_host.begin(), [](char a, char b) {
             return std::tolower(static_cast<unsigned char>(a)) ==
                    std::tolower(static_cast<unsigned char>(b));
