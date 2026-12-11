@@ -425,13 +425,15 @@ bool ApplyHostOverride(std::string& scheme, std::string& host, u16& port, bool& 
         // Support the suffix wildcard form used by Lantern, e.g. "*.scej-network.jp".
         // Prefer the longest suffix so a more-specific wildcard wins.
         std::size_t best_suffix_length = 0;
-        for (auto candidate = state.entries.begin(); candidate != state.entries.end(); ++candidate) {
+        for (auto candidate = state.entries.begin(); candidate != state.entries.end();
+             ++candidate) {
             const std::string& key = candidate->first;
             if (key.size() < 3 || key[0] != '*' || key[1] != '.')
                 continue;
             const std::string_view suffix(key.data() + 1, key.size() - 1);
             if (lookup_host.size() > suffix.size() && suffix.size() > best_suffix_length &&
-                lookup_host.compare(lookup_host.size() - suffix.size(), suffix.size(), suffix) == 0) {
+                lookup_host.compare(lookup_host.size() - suffix.size(), suffix.size(), suffix) ==
+                    0) {
                 it = candidate;
                 best_suffix_length = suffix.size();
             }
