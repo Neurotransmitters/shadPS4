@@ -37,6 +37,11 @@ bool host_read_safe(const void* p, void* out, std::size_t n);
 
 namespace BbThd {
 
+namespace {
+std::atomic<bool> g_backend_enabled{false};
+int g_configured_p2p_port = 3658;
+} // namespace
+
 // ---- log, settings ------------------------------------------------------------------------------
 
 void Log(const char* format, ...) {
@@ -93,7 +98,9 @@ const Config& Cfg() {
         std::replace(c.client.begin(), c.client.end(), ' ', '/');
         c.p2p_addr = Env("BB_THD_P2P_ADDR");
         const std::string port = Env("BB_P2P_PORT");
-        c.p2p_port = port.empty() ? 3658 : std::atoi(port.c_str());
+        c.p2p_port = g_backend_enabled.load(std::memory_order_relaxed)
+                         ? g_configured_p2p_port
+                         : (port.empty() ? 3658 : std::atoi(port.c_str()));
         if (c.p2p_port <= 0 || c.p2p_port > 65535)
             c.p2p_port = 3658;
         c.verify_tls = Env("BB_THD_VERIFY_TLS") != "0";
@@ -103,8 +110,9 @@ const Config& Cfg() {
 }
 
 bool Enabled() {
-    static const bool on = Env("BB_ONLINE") == "1" && Env("BB_NET_BACKEND") == "thd";
-    return on;
+    static const bool environment_enabled =
+        Env("BB_ONLINE") == "1" && Env("BB_NET_BACKEND") == "thd";
+    return g_backend_enabled.load(std::memory_order_relaxed) || environment_enabled;
 }
 
 // ---- the account
@@ -113,17 +121,43 @@ bool Enabled() {
 namespace {
 std::mutex g_account_mu;
 std::string g_name, g_token;
+bool g_account_loaded = false;
 bool g_refused = false;
 // Read on first use: the game may ask for its NP state before the online start.
 void LoadAccountLocked() {
-    static bool loaded = false;
-    if (loaded)
+    if (g_account_loaded)
         return;
-    loaded = true;
+    g_account_loaded = true;
     g_name = Env("BB_THD_ONLINE_ID").substr(0, 16);
     g_token = Env("BB_THD_TOKEN");
 }
 } // namespace
+
+bool Configure(std::string_view online_id, std::string_view token, int p2p_port) {
+    const auto trim = [](std::string_view value) {
+        while (!value.empty() && std::isspace(static_cast<unsigned char>(value.front())))
+            value.remove_prefix(1);
+        while (!value.empty() && std::isspace(static_cast<unsigned char>(value.back())))
+            value.remove_suffix(1);
+        return std::string(value);
+    };
+    std::string name = trim(online_id);
+    std::string account_token = trim(token);
+    if (name.empty() || account_token.empty())
+        return false;
+    if (name.size() > 16)
+        name.resize(16);
+    {
+        std::lock_guard lk(g_account_mu);
+        g_name = std::move(name);
+        g_token = std::move(account_token);
+        g_account_loaded = true;
+        g_refused = false;
+    }
+    g_configured_p2p_port = (p2p_port >= 1 && p2p_port <= 65535) ? p2p_port : 3658;
+    g_backend_enabled.store(true, std::memory_order_release);
+    return true;
+}
 
 std::string AccountName() {
     std::lock_guard lk(g_account_mu);
