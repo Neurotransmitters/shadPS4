@@ -404,11 +404,12 @@ ShadNetLoginProbeInfo ProbeShadNetLogin(const std::string& host, u16 port, const
 
     info.attempted = true;
     ShadNetClient client;
-    client.Start(host, port, npid, password, token, "CUSA03173", "Bloodborne");
+    client.Start(host, port, npid, password, token, "CUSA03173", "Bloodborne", true);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
     while (std::chrono::steady_clock::now() < deadline) {
         if (client.IsAuthenticated() && !client.GetBearerToken().empty()) {
             info.authenticated = true;
+            info.credentials_valid = true;
             info.state = ShadNetState::Ok;
             info.detail = "Account login accepted and bearer token received";
             client.Stop();
@@ -421,7 +422,10 @@ ShadNetLoginProbeInfo ProbeShadNetLogin(const std::string& host, u16 port, const
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
 
-    if (info.state == ShadNetState::Ok) {
+    if (info.state == ShadNetState::FailureAlreadyIn) {
+        info.credentials_valid = true;
+        info.detail = "NPID/password accepted; account is already logged in elsewhere";
+    } else if (info.state == ShadNetState::Ok) {
         info.detail = client.IsAuthenticated()
                           ? "Login was accepted, but the bearer-token response did not arrive"
                           : "Timed out waiting for the shadNet login reply";
