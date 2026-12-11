@@ -18,7 +18,8 @@
 #include <httplib.h>
 #include <nlohmann/json.hpp>
 #include "common/logging/log.h"
-#include "shadnet/client.h" // socket platform typedefs + protocol constants
+#include "shadnet/client.h"
+#include "core/libraries/np/thd/windows_trust.h" // socket platform typedefs + protocol constants
 #include "shadnet/server_probe.h"
 
 #ifdef _WIN32
@@ -378,6 +379,7 @@ HttpProbeInfo ProbeWebApi(const std::string& url, u32 timeout_ms) {
     }
     try {
         httplib::Client client(url);
+        BbThd::WindowsTrust::Apply(client, url);
         client.set_connection_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_read_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_write_timeout(std::chrono::milliseconds(timeout_ms));
@@ -511,6 +513,7 @@ HttpProbeInfo ProbeThdGameApi(u32 timeout_ms) {
     HttpProbeInfo info;
     try {
         httplib::Client client("https://thehuntersdream.com:20443");
+        BbThd::WindowsTrust::Apply(client, "https://thehuntersdream.com:20443");
         client.set_connection_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_read_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_write_timeout(std::chrono::milliseconds(timeout_ms));
@@ -678,6 +681,7 @@ ThdProbeInfo ProbeTheHuntersDream(const std::string& token, const std::string& e
 
     try {
         httplib::Client client("https://thehuntersdream.com:18671");
+        BbThd::WindowsTrust::Apply(client, "https://thehuntersdream.com:18671");
         client.set_connection_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_read_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_write_timeout(std::chrono::milliseconds(timeout_ms));
