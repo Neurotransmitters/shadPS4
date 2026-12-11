@@ -310,6 +310,12 @@ static HostOverrideTarget ParseHostOverrideTarget(std::string_view value) {
     return out;
 }
 
+static std::string LowerHostOverrideKey(std::string value) {
+    std::transform(value.begin(), value.end(), value.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return value;
+}
+
 std::unordered_map<std::string, HostOverrideTarget> ParseHostOverridesJson(
     const std::string& json_text) {
     std::unordered_map<std::string, HostOverrideTarget> out;
@@ -341,7 +347,7 @@ std::unordered_map<std::string, HostOverrideTarget> ParseHostOverridesJson(
             LOG_ERROR(Lib_Http, "host overrides JSON: value for '{}' is empty; skipped", it.key());
             continue;
         }
-        out.emplace(it.key(), ParseHostOverrideTarget(value));
+        out.emplace(LowerHostOverrideKey(it.key()), ParseHostOverrideTarget(value));
     }
     return out;
 }
@@ -403,15 +409,33 @@ bool ApplyHostOverride(std::string& scheme, std::string& host, u16& port, bool& 
     //   "host:port"           - matches host+port on any scheme
     //   "host"                - matches host on any scheme/port
     //   "*"                   - catch-all fallback
-    const std::string full_key = scheme + "://" + host + ":" + std::to_string(port);
-    const std::string host_port_key = host + ":" + std::to_string(port);
+    const std::string lookup_scheme = LowerHostOverrideKey(scheme);
+    const std::string lookup_host = LowerHostOverrideKey(host);
+    const std::string full_key = lookup_scheme + "://" + lookup_host + ":" + std::to_string(port);
+    const std::string host_port_key = lookup_host + ":" + std::to_string(port);
 
     auto it = state.entries.find(full_key);
     if (it == state.entries.end()) {
         it = state.entries.find(host_port_key);
     }
     if (it == state.entries.end()) {
-        it = state.entries.find(host);
+        it = state.entries.find(lookup_host);
+    }
+    if (it == state.entries.end()) {
+        // Support the suffix wildcard form used by Lantern, e.g. "*.scej-network.jp".
+        // Prefer the longest suffix so a more-specific wildcard wins.
+        std::size_t best_suffix_length = 0;
+        for (auto candidate = state.entries.begin(); candidate != state.entries.end(); ++candidate) {
+            const std::string& key = candidate->first;
+            if (key.size() < 3 || key[0] != '*' || key[1] != '.')
+                continue;
+            const std::string_view suffix(key.data() + 1, key.size() - 1);
+            if (lookup_host.size() > suffix.size() && suffix.size() > best_suffix_length &&
+                lookup_host.compare(lookup_host.size() - suffix.size(), suffix.size(), suffix) == 0) {
+                it = candidate;
+                best_suffix_length = suffix.size();
+            }
+        }
     }
     if (it == state.entries.end()) {
         it = state.entries.find("*");
