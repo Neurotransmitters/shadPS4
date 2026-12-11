@@ -878,7 +878,7 @@ void Launch(char* executableName, bool sameProcess) {
     }
 
     SDL_Window* window =
-        SDL_CreateWindow("shadPS4 Big Picture Mode", 1280, 720,
+        SDL_CreateWindow("MAJKA | Fight Club", 1280, 720,
                          EmulatorSettings.IsFullScreen() ? SDL_WINDOW_FULLSCREEN : 0);
     if (window == nullptr) {
         LOG_ERROR(ImGui, "SDL Window Creation Error: {}", SDL_GetError());
@@ -983,12 +983,12 @@ void Launch(char* executableName, bool sameProcess) {
                 if (page == MajkaPage::Overrides) MajkaLoadOverrides();
             }
         };
-        navButton("⌂  Home", MajkaPage::Home);
-        navButton("▣  Games", MajkaPage::Games);
-        navButton("♙  Profiles", MajkaPage::Profiles);
-        navButton("◎  Network", MajkaPage::Network);
-        navButton("⇄  Host Override", MajkaPage::Overrides);
-        navButton("⚙  Settings", MajkaPage::Settings);
+        navButton("HOME", MajkaPage::Home);
+        navButton("GAMES", MajkaPage::Games);
+        navButton("PROFILES", MajkaPage::Profiles);
+        navButton("NETWORK", MajkaPage::Network);
+        navButton("HOST OVERRIDE", MajkaPage::Overrides);
+        navButton("SETTINGS", MajkaPage::Settings);
         ImGui::Separator();
         if (ImGui::Button("Exit", ImVec2(-1, 0))) ImGui::OpenPopup("Confirm Exit");
         ImGui::EndChild();
