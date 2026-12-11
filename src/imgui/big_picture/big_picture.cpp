@@ -25,6 +25,7 @@
 #include "core/file_format/psf.h"
 #include "core/file_sys/fs.h"
 #include "core/file_sys/ifile.h"
+#include "core/libraries/net/net_p2p.h"
 #include "core/libraries/net/net_upnp.h"
 #include "core/user_settings.h"
 #include "emulator.h"
@@ -323,26 +324,35 @@ static void MajkaStartP2PTest() {
         majkaP2PTestResult = "Checking local UDP port and UPnP router discovery...";
     }
     majkaP2PTestThread = std::thread([port, upnpEnabled] {
-        const auto local = ShadNet::ProbeLocalUdpPort(static_cast<u16>(std::max(port, 0)));
+        const u16 boundPort = Libraries::Net::GetP2PBoundPort();
+        ShadNet::HttpProbeInfo local;
+        if (boundPort != 0) {
+            local.reachable = true;
+            local.status = boundPort;
+            local.detail = fmt::format("UDP {} is already bound by the emulator", boundPort);
+        } else {
+            local = ShadNet::ProbeLocalUdpPort(static_cast<u16>(std::max(port, 0)));
+        }
+        const int mapPort = boundPort != 0 ? boundPort : port;
         std::string result =
-            fmt::format("Local P2P UDP port {}: {}.", port == 0 ? "automatic" : std::to_string(port),
-                        local.detail);
+            fmt::format("Local P2P UDP port {}: {}.",
+                        port == 0 ? "automatic" : std::to_string(port), local.detail);
         bool ok = local.reachable;
-        if (upnpEnabled && port > 0 && local.reachable) {
+        if (upnpEnabled && mapPort > 0 && local.reachable) {
             auto& upnp = Libraries::Net::UPnPClient::Instance();
             upnp.SetP2PFeaturesEnabled(true);
             upnp.Start();
-            upnp.MapPortAsync(static_cast<u16>(port));
+            upnp.MapPortAsync(static_cast<u16>(mapPort));
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(12);
             while (!upnp.IsPortMappingComplete() && std::chrono::steady_clock::now() < deadline)
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
             if (upnp.IsPortMappingComplete() && upnp.IsPortMappingSuccessful()) {
                 result += fmt::format("\nUPnP: UDP {} successfully mapped; external IP {}.",
-                                      port, upnp.GetExternalIpString());
+                                      mapPort, upnp.GetExternalIpString());
             } else if (upnp.IsPortMappingComplete()) {
                 result += fmt::format("\nUPnP: router did not create UDP {} mapping. Check the "
                                       "emulator log for the router's error.",
-                                      port);
+                                      mapPort);
                 ok = false;
             } else {
                 result += "\nUPnP: mapping request timed out; no confirmed router mapping.";
@@ -350,9 +360,9 @@ static void MajkaStartP2PTest() {
             }
         } else if (!upnpEnabled) {
             result += "\nUPnP: disabled in Majka network settings.";
-        } else if (port == 0) {
-            result += "\nUPnP: automatic P2P port is selected; a fixed port cannot be mapped "
-                      "before the game binds its socket.";
+        } else if (mapPort == 0) {
+            result += "\nUPnP: no fixed P2P port is bound yet; start the game before mapping "
+                      "an automatically selected port.";
         }
         {
             std::lock_guard lock(majkaP2PTestMutex);
