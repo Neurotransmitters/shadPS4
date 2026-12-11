@@ -305,7 +305,7 @@ static void MajkaStartThdTest() {
             line("Game API HTTPS 20443", probe.game_api.reachable, probe.game_api.detail) + "\n" +
             line("Session API HTTPS 18671", probe.session_api.reachable, probe.session_api.detail) +
             "\n" + line("STUN UDP 3478", probe.stun_reachable, probe.stun_detail) + "\n" +
-            line("THD account /auth/whoami", probe.authentication.reachable,
+            line("THD session authentication /np/events/poll", probe.authentication.reachable,
                  probe.authentication.detail);
         {
             std::lock_guard lock(majkaThdTestMutex);
@@ -660,7 +660,8 @@ static void DrawMajkaNetworkPage() {
         "shadNet checks TCP ServerInfo, WebAPI HTTP reachability and, when profile NPID/password "
         "are present, performs a real account login and confirms the bearer-token response. THD "
         "checks Bloodborne ss.info on HTTPS 20443, session HTTPS 18671, STUN UDP 3478 and the "
-        "selected profile token through /auth/whoami on HTTPS 443.");
+        "selected profile token through the game's authenticated /np/events/poll request on "
+        "HTTPS 18671.");
 }
 
 static bool MajkaHasNonWhitespace(const std::string& value) {
