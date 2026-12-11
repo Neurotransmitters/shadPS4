@@ -114,8 +114,8 @@ ProbeInfo ProbeServer(const std::string& host, u16 port, u32 timeout_ms) {
         const int selected = ::select(static_cast<int>(sock) + 1, nullptr, &wfds, nullptr, &tv);
         if (selected > 0) {
             socklen_t len = sizeof(connect_error);
-            if (::getsockopt(sock, SOL_SOCKET, SO_ERROR,
-                             reinterpret_cast<char*>(&connect_error), &len) == 0) {
+            if (::getsockopt(sock, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&connect_error),
+                             &len) == 0) {
                 connected = (connect_error == 0);
             } else {
 #ifdef _WIN32
@@ -178,8 +178,8 @@ ProbeInfo ProbeServer(const std::string& host, u16 port, u32 timeout_ms) {
     }
     if (static_cast<PacketType>(hdr[0]) != PacketType::ServerInfo) {
         SHAD_CLOSE(sock);
-        info.detail = "Server sent packet type " + std::to_string(hdr[0]) +
-                      " instead of ServerInfo";
+        info.detail =
+            "Server sent packet type " + std::to_string(hdr[0]) + " instead of ServerInfo";
         LOG_WARNING(ShadNet, "probe: {}:{} {}", host, port, info.detail);
         return info;
     }
@@ -187,8 +187,8 @@ ProbeInfo ProbeServer(const std::string& host, u16 port, u32 timeout_ms) {
     const u32 total_sz = ProbeGetLE32(hdr + 3);
     if (total_sz < SHAD_HEADER_SIZE || total_sz > SHAD_MAX_PACKET_SIZE) {
         SHAD_CLOSE(sock);
-        info.detail = "Server sent corrupt ServerInfo packet (size " +
-                      std::to_string(total_sz) + ")";
+        info.detail =
+            "Server sent corrupt ServerInfo packet (size " + std::to_string(total_sz) + ")";
         LOG_WARNING(ShadNet, "probe: {}:{} {}", host, port, info.detail);
         return info;
     }
@@ -221,8 +221,8 @@ ProbeInfo ProbeServer(const std::string& host, u16 port, u32 timeout_ms) {
     }
 
     info.result = ProbeResult::Ok;
-    info.detail = "ServerInfo handshake succeeded (protocol v" +
-                  std::to_string(info.server_version) + ")";
+    info.detail =
+        "ServerInfo handshake succeeded (protocol v" + std::to_string(info.server_version) + ")";
     LOG_INFO(ShadNet, "probe: server {}:{} is reachable (protocol v{})", host, port,
              info.server_version);
     return info;

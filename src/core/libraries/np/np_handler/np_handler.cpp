@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cctype>
 #include <cstring>
 #include <fmt/format.h>
 #include "common/elf_info.h"
@@ -111,8 +112,12 @@ bool NpHandler::ConnectUserById(s32 user_id) {
                   u->user_name);
         return false;
     }
-    if (u->shadnet_npid.empty() || u->shadnet_password.empty()) {
-        LOG_WARNING(NpHandler, "user_id={} ('{}') shadNet enabled but credentials missing,skipping",
+    const auto has_non_whitespace = [](const std::string& value) {
+        return std::any_of(value.begin(), value.end(),
+                           [](unsigned char c) { return !std::isspace(c); });
+    };
+    if (!has_non_whitespace(u->shadnet_npid) || !has_non_whitespace(u->shadnet_password)) {
+        LOG_WARNING(NpHandler, "user_id={} ('{}') shadNet enabled but credentials missing, skipping",
                     u->user_id, u->user_name);
         return false;
     }

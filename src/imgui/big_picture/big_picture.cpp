@@ -485,6 +485,11 @@ static void DrawMajkaNetworkPage() {
         "when shadNet starts. No Discord credentials are requested.");
 }
 
+static bool MajkaHasNonWhitespace(const std::string& value) {
+    return std::any_of(value.begin(), value.end(),
+                       [](unsigned char c) { return !std::isspace(c); });
+}
+
 static void DrawMajkaProfilesPage() {
     ImGui::Text("PROFILES / SHADNET ACCOUNT");
     ImGui::Separator();
@@ -514,24 +519,45 @@ static void DrawMajkaProfilesPage() {
     if (user) {
         ImGui::Text("%s", user->user_name.c_str());
         ImGui::TextDisabled("Local ID: %d | Player slot: %d", user->user_id, user->player_index);
-        ImGui::Text("shadNet NPID");
+        ImGui::Text("shadNet Login (NPID)");
         ImGui::SetNextItemWidth(-1);
         InputTextString("##majka_npid", &user->shadnet_npid);
         ImGui::Text("shadNet Password");
         ImGui::SetNextItemWidth(-1);
         InputTextString("##majka_password", &user->shadnet_password, ImGuiInputTextFlags_Password);
         ImGui::Checkbox("Enable shadNet for this profile", &user->shadnet_enabled);
+        ImGui::TextDisabled("Authentication server: %s", EmulatorSettings.GetShadNetServer().c_str());
+        ImGui::TextDisabled("Web API server: %s",
+                            EmulatorSettings.GetShadNetWebApiServer().c_str());
         if (ImGui::Button("Save Profile")) {
-            manager.Save();
-            majkaNetworkMessage = "Profile credentials saved locally.";
+            if (user->shadnet_enabled &&
+                (!MajkaHasNonWhitespace(user->shadnet_npid) ||
+                 !MajkaHasNonWhitespace(user->shadnet_password))) {
+                majkaNetworkMessage =
+                    "Cannot enable shadNet for this profile: enter both NPID and password.";
+            } else {
+                const auto first = std::find_if_not(
+                    user->shadnet_npid.begin(), user->shadnet_npid.end(),
+                    [](unsigned char c) { return std::isspace(c); });
+                const auto last = std::find_if_not(
+                    user->shadnet_npid.rbegin(), user->shadnet_npid.rend(),
+                    [](unsigned char c) { return std::isspace(c); }).base();
+                user->shadnet_npid =
+                    first < last ? std::string(first, last) : std::string{};
+                manager.Save();
+                majkaNetworkMessage = user->shadnet_enabled
+                                          ? "shadNet credentials saved for this profile. "
+                                            "Account login occurs when the emulator starts shadNet."
+                                          : "Profile saved locally.";
+            }
         }
         ImGui::SameLine();
         if (ImGui::Button("Set as Primary User")) {
             manager.SetDefaultUser(static_cast<u32>(user->user_id));
             majkaNetworkMessage = "Primary profile selected for controller slot 1.";
         }
-        ImGui::TextDisabled("%s", user->logged_in ? "User service: logged in"
-                                                  : "User service: not logged in");
+        ImGui::TextDisabled("%s", user->logged_in ? "Local user service: logged in"
+                                                  : "Local user service: not logged in");
     }
     ImGui::EndGroup();
 }
@@ -645,7 +671,8 @@ static void DrawMajkaOverridesPage() {
             ImGui::TableSetColumnIndex(1);
             ImGui::SetNextItemWidth(-1);
             InputTextString("##match", &row.match);
-            if (ImGui::IsItemActivated()) majkaSelectedOverride = i;
+            if (ImGui::IsItemActivated())
+                majkaSelectedOverride = i;
             ImGui::TableSetColumnIndex(2);
             ImGui::SetNextItemWidth(-1);
             InputTextString("##target", &row.target);
