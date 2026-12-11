@@ -56,6 +56,8 @@ struct ThdProbeInfo {
     std::string stun_detail;
 };
 
-ThdProbeInfo ProbeTheHuntersDream(const std::string& token, u32 timeout_ms = SHAD_PROBE_TIMEOUT_MS);
+ThdProbeInfo ProbeTheHuntersDream(const std::string& token,
+                                  const std::string& expected_online_id = {},
+                                  u32 timeout_ms = SHAD_PROBE_TIMEOUT_MS);
 
 } // namespace ShadNet
