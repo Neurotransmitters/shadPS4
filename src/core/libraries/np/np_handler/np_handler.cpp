@@ -146,7 +146,8 @@ void NpHandler::Initialize() {
     const auto logged_in_users = UserManagement.GetLoggedInUsers();
     const User* primary_user = UserManagement.GetUserByPlayerIndex(1);
     if (primary_user && primary_user->thd_enabled) {
-        if (logged_in_users[0] != primary_user) {
+        if (std::find(logged_in_users.begin(), logged_in_users.end(), primary_user) ==
+            logged_in_users.end()) {
             LOG_WARNING(NpHandler,
                         "THD is enabled for primary profile '{}' but that profile is not logged in",
                         primary_user->user_name);
