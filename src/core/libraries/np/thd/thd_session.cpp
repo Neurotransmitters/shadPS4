@@ -92,10 +92,10 @@ const Config& Cfg() {
         c.ruleset = Env("BB_THD_RULESET");
         if (c.ruleset.empty())
             c.ruleset = "vanilla";
-        // "bbport 0.6" -> "bbport/0.6": the server tells clients apart by it.
+        // "BloodBorneButPc 1.2" -> "BloodBorneButPc/1.2": THD identifies the backend client.
         c.client = Env("BB_CLIENT_VERSION");
         if (c.client.empty())
-            c.client = "bbport";
+            c.client = "BloodBorneButPc";
         std::replace(c.client.begin(), c.client.end(), ' ', '/');
         c.p2p_addr = Env("BB_THD_P2P_ADDR");
         const std::string port = Env("BB_P2P_PORT");
@@ -342,7 +342,7 @@ void AddGameHeaders(std::vector<std::pair<std::string, std::string>>& headers,
     // Never send a THD account token to unrelated sceHttp destinations (for example, a
     // redirect to a CDN). Bloodborne's game API uses 20443; play-log uploads use 18671.
     const std::string thd_host = HostOf(Cfg().auth_base);
-    if ((port != 20443 && port != 18671) || host.size() != thd_host.size() ||
+    if ((port != 443 && port != 20443 && port != 18671) || host.size() != thd_host.size() ||
         !std::equal(host.begin(), host.end(), thd_host.begin(), [](char a, char b) {
             return std::tolower(static_cast<unsigned char>(a)) ==
                    std::tolower(static_cast<unsigned char>(b));
