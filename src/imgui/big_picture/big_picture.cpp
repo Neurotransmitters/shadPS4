@@ -638,10 +638,11 @@ static void DrawMajkaOverridesPage() {
     }
     ImGui::SameLine();
     if (ImGui::Button("Export JSON")) {
-        ImGuiFileDialog::Instance()->SaveDialog(
+        ImGuiFileDialog::Instance()->OpenDialog(
             "MajkaExportOverrides", "Export Host Overrides", "JSON files (*.json){.json}",
             Common::FS::GetUserPath(Common::FS::PathType::UserDir).string(),
-            MajkaOverridesPath().filename().string());
+            MajkaOverridesPath().filename().string(), 1, nullptr,
+            ImGuiFileDialogFlags_ConfirmOverwrite);
     }
     if (ImGuiFileDialog::Instance()->Display("MajkaImportOverrides")) {
         if (ImGuiFileDialog::Instance()->IsOk()) {
