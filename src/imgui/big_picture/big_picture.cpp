@@ -216,8 +216,8 @@ static void MajkaStartNetworkTest() {
             ? selectedUser->shadnet_password
             : std::string{};
     const std::string token = selectedUser ? selectedUser->shadnet_token : std::string{};
-    const u16 udpPortValue = static_cast<u16>(
-        std::clamp(EmulatorSettings.GetShadNetMatchingUdpPort(), 1, 65535));
+    const u16 udpPortValue =
+        static_cast<u16>(std::clamp(EmulatorSettings.GetShadNetMatchingUdpPort(), 1, 65535));
     std::string host = endpoint;
     u16 port = 31313;
     const auto colon = endpoint.rfind(':');
