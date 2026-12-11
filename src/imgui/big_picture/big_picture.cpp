@@ -707,10 +707,10 @@ static void DrawMajkaOverridesPage() {
 }
 
 static void DrawMajkaHomePage() {
-    Overlay::TextCentered("MAJKA  //  FIGHT CLUB");
+    Overlay::TextCentered("MAJKA");
     Overlay::TextCentered("Bloodborne • shadPS4");
     ImGui::Separator();
-    ImGui::TextWrapped("A focused, lightweight launcher for Bloodborne and the Fight Club project.");
+    ImGui::TextWrapped("A focused, lightweight launcher for Bloodborne.");
     const bool networkReady = EmulatorSettings.IsConnectedToNetwork() &&
                               EmulatorSettings.IsShadNetEnabledSetting();
     ImGui::Text("Network: %s", networkReady ? "Enabled" : "Disabled");
