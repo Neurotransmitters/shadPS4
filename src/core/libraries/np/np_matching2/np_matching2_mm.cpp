@@ -840,14 +840,12 @@ void SetMmShadNetClient(std::shared_ptr<ShadNet::ShadNetClient> client,
             g_mm.server_addr = IpStringToAddr(server_host);
         }
         const int configured_udp_port = EmulatorSettings.GetShadNetMatchingUdpPort();
-        const u16 matching_udp_port =
-            configured_udp_port > 0 && configured_udp_port <= 65535
-                ? static_cast<u16>(configured_udp_port)
-                : (tcp_port < 65535 ? static_cast<u16>(tcp_port + 1) : 0);
-        g_mm.server_udp_port =
-            matching2_enabled && matching_udp_port != 0
-                ? Libraries::Net::sceNetHtons(matching_udp_port)
-                : 0;
+        const u16 matching_udp_port = configured_udp_port > 0 && configured_udp_port <= 65535
+                                          ? static_cast<u16>(configured_udp_port)
+                                          : (tcp_port < 65535 ? static_cast<u16>(tcp_port + 1) : 0);
+        g_mm.server_udp_port = matching2_enabled && matching_udp_port != 0
+                                   ? Libraries::Net::sceNetHtons(matching_udp_port)
+                                   : 0;
         server_addr = g_mm.server_addr;
         server_udp_port = g_mm.server_udp_port;
     }
