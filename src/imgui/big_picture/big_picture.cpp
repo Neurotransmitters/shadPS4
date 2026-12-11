@@ -878,7 +878,7 @@ void Launch(char* executableName, bool sameProcess) {
     }
 
     SDL_Window* window =
-        SDL_CreateWindow("MAJKA | Fight Club", 1280, 720,
+        SDL_CreateWindow("MAJKA | Bloodborne Launcher", 1280, 720,
                          EmulatorSettings.IsFullScreen() ? SDL_WINDOW_FULLSCREEN : 0);
     if (window == nullptr) {
         LOG_ERROR(ImGui, "SDL Window Creation Error: {}", SDL_GetError());
@@ -902,7 +902,7 @@ void Launch(char* executableName, bool sameProcess) {
     cfgBase.OversampleV = 1;
 
     io.FontDefault = ImGui::FontStack::AddPrimaryUiFont(
-        io.Fonts, 64.0f, EmulatorSettings.GetConsoleLanguage(), cfgBase, true);
+        io.Fonts, 64.0f, 1, cfgBase, true);
     io.FontGlobalScale = 0.5f;
     // size the big picture font atlas cap from the renderer limit
     const auto max_dim = SDL_GetNumberProperty(SDL_GetRendererProperties(renderer),
@@ -961,13 +961,13 @@ void Launch(char* executableName, bool sameProcess) {
         ImGuiWindowFlags window_flags =
             ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoScrollWithMouse;
 
-        ImGui::Begin("MAJKA // FIGHT CLUB", &done, window_flags);
+        ImGui::Begin("MAJKA", &done, window_flags);
         ImGui::DrawPrettyBackground();
         ImGui::SetWindowFontScale(uiScale);
 
         ImGui::TextColored(ImVec4(0.78f, 0.20f, 0.24f, 1.0f), "MAJKA");
         ImGui::SameLine();
-        ImGui::TextDisabled("// FIGHT CLUB");
+        ImGui::TextDisabled("BLOODBORNE LAUNCHER");
         ImGui::SameLine();
         ImGui::SetCursorPosX(ImGui::GetWindowContentRegionMax().x - 210.0f * uiScale);
         ImGui::TextDisabled("%s", (EmulatorSettings.IsConnectedToNetwork() &&
@@ -1032,7 +1032,7 @@ void Launch(char* executableName, bool sameProcess) {
         ImGui::SliderFloat("UI Scale", &sliderScale, 0.75f, 1.5f);
         if (ImGui::IsItemDeactivatedAfterEdit()) uiScale = sliderScale;
         ImGui::SameLine();
-        ImGui::TextDisabled("MAJKA  •  lightweight interface  •  Bloodborne ready");
+        ImGui::TextDisabled("MAJKA  •  LIGHTWEIGHT BLOODBORNE LAUNCHER");
 
         ImVec2 center = ImGui::GetMainViewport()->GetCenter();
         ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
