@@ -77,6 +77,10 @@ bool UPnPClient::IsPortMappingSuccessful() const {
     return m_mapping_succeeded.load();
 }
 
+bool UPnPClient::IsPortMappingComplete() const {
+    return m_mapping_complete.load();
+}
+
 void UPnPClient::DiscoverThread() {
     int error = 0;
     UPNPDev* devlist = upnpDiscover(2000, nullptr, nullptr, UPNP_LOCAL_PORT_ANY, 0, 2, &error);
@@ -125,11 +129,10 @@ void UPnPClient::DiscoverThread() {
 
 void UPnPClient::AddMapping(u16 port) {
     m_mapping_succeeded.store(false);
-    if (!m_p2p_features_enabled.load())
+    if (!m_p2p_features_enabled.load() || !m_available.load()) {
+        m_mapping_complete.store(true);
         return;
-
-    if (!m_available.load())
-        return;
+    }
 
     const std::string port_str = std::to_string(port);
     const int ret =
@@ -146,16 +149,19 @@ void UPnPClient::AddMapping(u16 port) {
         m_external_port.store(port);
         LOG_WARNING(Lib_Net, "UPNP: failed to map port {} ({})", port, strupnperror(ret));
     }
+    m_mapping_complete.store(true);
 }
 
 void UPnPClient::MapPortAsync(u16 port) {
     std::scoped_lock lock{m_map_mutex};
     if (m_map_thread.joinable())
         m_map_thread.join();
+    m_mapping_complete.store(false);
     m_map_thread = std::thread([this, port] {
         m_mapping_succeeded.store(false);
         if (!WaitReady(10'000)) {
             LOG_INFO(Lib_Net, "UPNP: no IGD, UDP port {} is not forwarded", port);
+            m_mapping_complete.store(true);
             return;
         }
         const u16 previous = m_mapped_port.exchange(port);
