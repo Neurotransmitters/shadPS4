@@ -410,7 +410,7 @@ ShadNetLoginProbeInfo ProbeShadNetLogin(const std::string& host, u16 port, const
 
     info.attempted = true;
     ShadNetClient client;
-    client.Start(host, port, npid, password, token, "CUSA03173", "Bloodborne", true);
+    client.Start(host, port, npid, password, token, "CUSA03173", "Bloodborne", false);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
     while (std::chrono::steady_clock::now() < deadline) {
         if (client.IsAuthenticated() && !client.GetBearerToken().empty()) {
