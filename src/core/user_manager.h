@@ -22,6 +22,10 @@ struct User {
     std::string shadnet_token = "";    // 2FA/validation token (future use)
     std::string shadnet_email = "";    // email address (furute use)
     bool shadnet_enabled = false;      // enable shadnet for user
+    // The Hunter's Dream account (separate from shadNet credentials).
+    bool thd_enabled = false;
+    std::string thd_online_id = "";
+    std::string thd_token = "";
     // these are used to populate NP profile fields
     std::string np_country = "us";               // ISO 3166-1 alpha-2, e.g. "us", "jp", "gb"
     std::string np_language = "en";              // ISO 639-1, e.g. "en", "ja", "fr"
@@ -36,7 +40,7 @@ struct Users {
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(User, user_id, user_color, user_name, player_index,
                                                 ime_input_languages, ime_last_keyboard,
                                                 shadnet_npid, shadnet_password, shadnet_token,
-                                                shadnet_email, shadnet_enabled, np_country,
+                                                shadnet_email, shadnet_enabled, thd_enabled, thd_online_id, thd_token, np_country,
                                                 np_language, np_age, np_date_of_birth)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Users, user, commit_hash)
 
