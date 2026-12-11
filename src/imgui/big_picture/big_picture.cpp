@@ -384,6 +384,8 @@ static std::filesystem::path MajkaOverridesPath() {
     return userDir / "host_overrides.json";
 }
 
+static bool MajkaSaveOverrides();
+
 static void MajkaLoadOverrides() {
     majkaOverrideRows.clear();
     if (majkaOverridesPerGame && !MajkaValidTitleId(majkaTitleId)) {
@@ -423,6 +425,31 @@ static void MajkaLoadOverrides() {
             {"bb-playlog-test.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
             {"bb-playlog-prod.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
         };
+    }
+
+    // Upgrade only the exact four-rule THD defaults written by older Majka builds.
+    // Custom destinations are deliberately left untouched.
+    bool migratedThdDefaults = false;
+    if (majkaOverridesPerGame && majkaTitleId == "CUSA03173") {
+        for (auto& row : majkaOverrideRows) {
+            if (row.target != "https://thehuntersdream.com:20443")
+                continue;
+            if (row.match == "https://ss4.scej-network.jp:20443" ||
+                row.match == "ss4.scej-network.jp") {
+                row.target = "https://thehuntersdream.com";
+                migratedThdDefaults = true;
+            } else if (row.match == "bb-playlog-test.s3.amazonaws.com" ||
+                       row.match == "bb-playlog-prod.s3.amazonaws.com") {
+                row.target = "https://thehuntersdream.com:18671";
+                migratedThdDefaults = true;
+            }
+        }
+    }
+    if (migratedThdDefaults) {
+        MajkaSaveOverrides();
+        majkaNetworkMessage =
+            "Legacy THD host rules upgraded: game API stays on 20443 and play-log uploads use "
+            "18671. Restart the emulator to reload the rules.";
     }
     majkaOverridesLoaded = true;
 }
