@@ -270,7 +270,7 @@ static void MajkaStartNetworkTest() {
             std::string result =
                 fmt::format("shadNet TCP ServerInfo {}:{}: {}.", host, port, probe.detail) +
                 fmt::format("\nshadNet WebAPI {}: {}.", webApiEndpoint, webApi.detail) +
-                fmt::format("\nshadNet Matching/STUN UDP 31314: {} — {}.",
+                fmt::format("\nshadNet Matching/STUN UDP {}: {} — {}.", udpPortValue,
                             udp.reachable ? "OK" : "FAILED", udp.detail) +
                 fmt::format("\nshadNet account login: {}.", login.detail);
             if (probe.result != ShadNet::ProbeResult::Ok)
