@@ -276,15 +276,8 @@ void InitHLELibs(HleModuleRegistry& hle_modules) {
 
     // THD's HLE imports must be registered before the game libraries are loaded. Configure
     // the selected primary profile here, not only later in NpHandler::Initialize().
-    const auto logged_in_users = UserManagement.GetLoggedInUsers();
-    const User* thd_profile = nullptr;
-    for (const User* profile : logged_in_users) {
-        if (profile && profile->thd_enabled) {
-            thd_profile = profile;
-            break;
-        }
-    }
-    if (thd_profile &&
+    const User* thd_profile = UserManagement.GetUserByPlayerIndex(1);
+    if (thd_profile && thd_profile->thd_enabled &&
         !BbThd::Configure(thd_profile->thd_online_id, thd_profile->thd_token,
                           EmulatorSettings.GetP2PPort())) {
         LOG_WARNING(Lib_Kernel, "THD is enabled for user_id={} but its Online ID or token is empty",
