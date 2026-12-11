@@ -252,6 +252,8 @@ static void MajkaStartNetworkTest() {
             ShadNet::ShadNetLoginProbeInfo login;
             if (probe.result == ShadNet::ProbeResult::Ok)
                 login = ShadNet::ProbeShadNetLogin(host, port, npid, password);
+            else
+                login.detail = "Skipped because the ServerInfo handshake failed";
 
             const bool handshakeOk = probe.result == ShadNet::ProbeResult::Ok;
             const bool loginOk = login.attempted && login.authenticated;
@@ -259,8 +261,7 @@ static void MajkaStartNetworkTest() {
             std::string result =
                 fmt::format("shadNet TCP ServerInfo {}:{}: {}.", host, port, probe.detail) +
                 fmt::format("\nshadNet WebAPI {}: {}.", webApiEndpoint, webApi.detail) +
-                fmt::format("\nshadNet account login: {}.",
-                            login.authenticated ? login.detail : login.detail);
+                fmt::format("\nshadNet account login: {}.", login.detail);
             if (probe.result != ShadNet::ProbeResult::Ok)
                 result += "\nAccount login skipped because the TCP ServerInfo handshake failed.";
         {
@@ -642,9 +643,10 @@ static void DrawMajkaNetworkPage() {
     }
     ImGui::Separator();
     ImGui::TextWrapped(
-        "shadNet checks TCP ServerInfo on the authentication port and HTTP reachability on the "
-        "configured WebAPI URL. It does not validate NPID/password. THD checks game API HTTPS "
-        "20443, session HTTPS 18671, STUN UDP 3478 and the selected profile token.");
+        "shadNet checks TCP ServerInfo, WebAPI HTTP reachability and, when profile NPID/password "
+        "are present, performs a real account login and confirms the bearer-token response. THD "
+        "checks Bloodborne ss.info on HTTPS 20443, session HTTPS 18671, STUN UDP 3478 and the "
+        "selected profile token through /auth/whoami on HTTPS 443.");
 }
 
 static bool MajkaHasNonWhitespace(const std::string& value) {
