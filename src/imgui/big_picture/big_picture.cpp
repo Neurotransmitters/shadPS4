@@ -231,24 +231,17 @@ static void MajkaStartNetworkTest() {
         switch (probe.result) {
         case ShadNet::ProbeResult::Ok:
             ok = true;
-            result = fmt::format(
-                "shadNet reachable: {}:{}; protocol v{}. Credentials are not tested.",
-                host, port, ShadNet::SHAD_PROTOCOL_VERSION);
+            result = fmt::format("shadNet reachable: {}:{}; {}. Credentials are not tested.",
+                                 host, port, probe.detail);
             break;
         case ShadNet::ProbeResult::Unreachable:
-            result = fmt::format(
-                "shadNet DNS/TCP probe failed for {}:{}. Check DNS, network access and server port.",
-                host, port);
+            result = fmt::format("shadNet probe failed for {}:{} — {}", host, port, probe.detail);
             break;
         case ShadNet::ProbeResult::VersionMismatch:
-            result = fmt::format(
-                "Server {}:{} is reachable, but protocol version differs (server v{}, emulator v{}).",
-                host, port, probe.server_version, ShadNet::SHAD_PROTOCOL_VERSION);
+            result = fmt::format("Server {}:{} is reachable, but {}.", host, port, probe.detail);
             break;
         case ShadNet::ProbeResult::ProtocolError:
-            result = fmt::format(
-                "Server {}:{} accepted TCP but returned an invalid or incomplete ServerInfo handshake.",
-                host, port);
+            result = fmt::format("Server {}:{} — {}", host, port, probe.detail);
             break;
         }
         {
