@@ -141,6 +141,30 @@ void NpHandler::Initialize() {
         return;
     }
 
+    // Majka stores THD credentials separately from shadNet. Select the active logged-in
+    // profile before the backend's first use; THD and shadNet are mutually exclusive per profile.
+    const auto logged_in_users = UserManagement.GetLoggedInUsers();
+    for (const User* user : logged_in_users) {
+        if (!user || !user->thd_enabled)
+            continue;
+        if (!BbThd::Configure(user->thd_online_id, user->thd_token, EmulatorSettings.GetP2PPort())) {
+            LOG_WARNING(NpHandler,
+                        "THD is enabled for user_id={} ('{}') but its Online ID or token is empty; "
+                        "online features remain disabled",
+                        user->user_id, user->user_name);
+            return;
+        }
+        if (user->shadnet_enabled) {
+            LOG_WARNING(NpHandler,
+                        "user_id={} ('{}') has both THD and shadNet enabled; using THD for this run",
+                        user->user_id, user->user_name);
+        }
+        LOG_INFO(NpHandler, "Using The Hunter's Dream account from user profile '{}'",
+                 user->user_name);
+        BbThd::Initialize();
+        return;
+    }
+
     if (BbThd::Enabled()) {
         BbThd::Initialize();
         return;
