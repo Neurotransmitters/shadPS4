@@ -238,8 +238,6 @@ ProbeInfo ProbeServer(const std::string& host, u16 port, u32 timeout_ms) {
     return info;
 }
 
-
-
 HttpProbeInfo ProbeLocalUdpPort(u16 port) {
     HttpProbeInfo info;
     ProbePlatformInit();
