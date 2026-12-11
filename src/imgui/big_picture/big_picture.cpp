@@ -288,13 +288,14 @@ static void MajkaStartThdTest() {
 
     const User* user = UserManagement.GetUserByID(majkaSelectedUser);
     const std::string token = user ? user->thd_token : std::string{};
+    const std::string onlineId = user ? user->thd_online_id : std::string{};
     majkaThdTestState.store(1);
     {
         std::lock_guard lock(majkaThdTestMutex);
         majkaThdTestResult = "Testing THD game API, session service, STUN and account token...";
     }
-    majkaThdTestThread = std::thread([token] {
-        const ShadNet::ThdProbeInfo probe = ShadNet::ProbeTheHuntersDream(token);
+    majkaThdTestThread = std::thread([token, onlineId] {
+        const ShadNet::ThdProbeInfo probe = ShadNet::ProbeTheHuntersDream(token, onlineId);
         const bool ok = probe.game_api.reachable && probe.session_api.reachable &&
                         probe.stun_reachable && probe.authentication.reachable;
         const auto line = [](const char* name, bool passed, const std::string& detail) {
