@@ -6,8 +6,8 @@
 #include <cctype>
 #include <chrono>
 #include <cstdint>
-#include <cstring>
 #include <cstdlib>
+#include <cstring>
 #include <mutex>
 #include <random>
 #include <string>
@@ -256,7 +256,8 @@ UdpProbeInfo ProbeShadNetUdp(const std::string& host, u16 port, u32 timeout_ms) 
     const int dns = ::getaddrinfo(host.c_str(), std::to_string(port).c_str(), &hints, &addresses);
     if (dns != 0 || !addresses) {
 #ifdef _WIN32
-        info.detail = "shadNet UDP DNS resolution failed (Winsock code " + std::to_string(dns) + ")";
+        info.detail =
+            "shadNet UDP DNS resolution failed (Winsock code " + std::to_string(dns) + ")";
 #else
         info.detail = std::string("shadNet UDP DNS resolution failed: ") + gai_strerror(dns);
 #endif
@@ -277,8 +278,8 @@ UdpProbeInfo ProbeShadNetUdp(const std::string& host, u16 port, u32 timeout_ms) 
     receive_timeout.tv_usec =
         static_cast<decltype(receive_timeout.tv_usec)>((timeout_ms % 1000) * 1000);
 #endif
-    ::setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO,
-                 reinterpret_cast<const char*>(&receive_timeout), sizeof(receive_timeout));
+    ::setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&receive_timeout),
+                 sizeof(receive_timeout));
 
     // shadNet's Matching2/STUN frame: six-byte PS4 signaling header, command 0x01,
     // a 16-byte NPID field, then the local IPv4 address. A synthetic probe ID avoids
@@ -311,8 +312,8 @@ UdpProbeInfo ProbeShadNetUdp(const std::string& host, u16 port, u32 timeout_ms) 
     }
 
     std::array<u8, 64> response{};
-    const int received =
-        ::recv(sock, reinterpret_cast<char*>(response.data()), static_cast<int>(response.size()), 0);
+    const int received = ::recv(sock, reinterpret_cast<char*>(response.data()),
+                                static_cast<int>(response.size()), 0);
     SHAD_CLOSE(sock);
     if (received < 12) {
         info.detail = "No shadNet matching/STUN UDP response before timeout";
@@ -653,10 +654,9 @@ static bool ThdOnlineIdMatches(const std::string& expected, const std::string& a
     if (expected.empty())
         return true;
     return expected.size() == actual.size() &&
-           std::equal(expected.begin(), expected.end(), actual.begin(),
-                      [](unsigned char a, unsigned char b) {
-                          return std::tolower(a) == std::tolower(b);
-                      });
+           std::equal(
+               expected.begin(), expected.end(), actual.begin(),
+               [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); });
 }
 
 ThdProbeInfo ProbeTheHuntersDream(const std::string& token, const std::string& expected_online_id,
@@ -696,15 +696,13 @@ ThdProbeInfo ProbeTheHuntersDream(const std::string& token, const std::string& e
                                        {"User-Agent", client_version},
                                        {"X-BBHost-Ruleset", ruleset},
                                        {"X-BB-Token", token}};
-        const nlohmann::json body = {{"OnlineId", online_id},
-                                     {"Cursor", 0},
-                                     {"Categories", {"matching2"}}};
+        const nlohmann::json body = {
+            {"OnlineId", online_id}, {"Cursor", 0}, {"Categories", {"matching2"}}};
         const auto response =
             client.Post("/np/events/poll", headers, body.dump(), "application/json");
         if (!response) {
-            info.session_authentication.detail =
-                "THD session authentication request failed: " +
-                httplib::to_string(response.error());
+            info.session_authentication.detail = "THD session authentication request failed: " +
+                                                 httplib::to_string(response.error());
             return info;
         }
         info.session_authentication.status = response->status;
@@ -712,9 +710,8 @@ ThdProbeInfo ProbeTheHuntersDream(const std::string& token, const std::string& e
             const auto json = nlohmann::json::parse(response->body, nullptr, false);
             const std::string reason =
                 json.is_object() ? json.value("Message", std::string{}) : std::string{};
-            info.session_authentication.detail =
-                "THD refused this client/session (HTTP 401)" +
-                (reason.empty() ? std::string{} : ": " + reason);
+            info.session_authentication.detail = "THD refused this client/session (HTTP 401)" +
+                                                 (reason.empty() ? std::string{} : ": " + reason);
             return info;
         }
         if (response->status < 200 || response->status >= 300) {
