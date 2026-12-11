@@ -36,6 +36,14 @@ struct HttpProbeInfo {
 };
 
 HttpProbeInfo ProbeWebApi(const std::string& url, u32 timeout_ms = SHAD_PROBE_TIMEOUT_MS);
+
+struct UdpProbeInfo {
+    bool reachable = false;
+    std::string detail;
+};
+
+UdpProbeInfo ProbeShadNetUdp(const std::string& host, u16 port = 31314,
+                             u32 timeout_ms = SHAD_PROBE_TIMEOUT_MS);
 HttpProbeInfo ProbeLocalUdpPort(u16 port);
 
 struct ShadNetLoginProbeInfo {
