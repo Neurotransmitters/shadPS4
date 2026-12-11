@@ -913,12 +913,15 @@ static s32 RunRealHttpRequest(const SendRequestPlan& plan_in, HttpResponse& out_
         }
 #endif
 
+        // Add THD credentials to a per-request copy. Redirects must not carry the token
+        // to another host, and the headers must not accumulate across redirect iterations.
+        auto request_headers = plan.headers;
         if (BbThd::Enabled()) {
-            BbThd::AddGameHeaders(plan.headers);
+            BbThd::AddGameHeaders(request_headers, plan.host, plan.port);
         }
 
         httplib::Headers headers;
-        for (const auto& [k, v] : plan.headers) {
+        for (const auto& [k, v] : request_headers) {
             headers.emplace(k, std::string(TrimHeaderValue(v)));
         }
         if (plan.settings.accept_encoding_gzip && !game_set_accept_encoding) {
