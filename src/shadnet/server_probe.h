@@ -23,6 +23,7 @@ struct ProbeInfo {
     // Protocol version reported by the server's ServerInfo packet.
     // 0 when unknown (unreachable / malformed / server sent no version field).
     u32 server_version = 0;
+    std::string detail;
 };
 
 ProbeInfo ProbeServer(const std::string& host, u16 port, u32 timeout_ms = SHAD_PROBE_TIMEOUT_MS);
