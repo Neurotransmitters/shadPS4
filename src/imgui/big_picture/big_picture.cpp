@@ -6,6 +6,8 @@
 #include <atomic>
 #include <bit>
 #include <cerrno>
+#include <cctype>
+#include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <thread>
