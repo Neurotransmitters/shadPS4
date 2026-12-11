@@ -49,6 +49,7 @@ HttpProbeInfo ProbeLocalUdpPort(u16 port);
 struct ShadNetLoginProbeInfo {
     bool attempted = false;
     bool authenticated = false;
+    bool credentials_valid = false;
     ShadNetState state = ShadNetState::Ok;
     std::string detail;
 };
