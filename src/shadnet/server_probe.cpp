@@ -235,6 +235,35 @@ ProbeInfo ProbeServer(const std::string& host, u16 port, u32 timeout_ms) {
 }
 
 
+
+HttpProbeInfo ProbeLocalUdpPort(u16 port) {
+    HttpProbeInfo info;
+    ProbePlatformInit();
+    ShadSocketHandle sock = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (sock == SHAD_INVALID_SOCK) {
+        info.detail = "UDP socket creation failed";
+        return info;
+    }
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_ANY);
+    address.sin_port = htons(port);
+    if (::bind(sock, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
+#ifdef _WIN32
+        info.detail = "UDP port bind failed (Winsock code " + std::to_string(WSAGetLastError()) + ")";
+#else
+        info.detail = "UDP port bind failed (errno " + std::to_string(errno) + ")";
+#endif
+        SHAD_CLOSE(sock);
+        return info;
+    }
+    info.reachable = true;
+    info.status = port;
+    info.detail = "UDP port " + std::to_string(port) + " is available locally";
+    SHAD_CLOSE(sock);
+    return info;
+}
+
 HttpProbeInfo ProbeWebApi(const std::string& url, u32 timeout_ms) {
     HttpProbeInfo info;
     if (url.empty()) {
