@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
+#include <cstdint>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -31,7 +32,7 @@ inline void Apply(httplib::Client& client, const std::string& url) {
 #if defined(_WIN32) && defined(CPPHTTPLIB_OPENSSL_SUPPORT)
     static const bool enabled = [] {
         const char* env = std::getenv("BB_WINDOWS_TRUST");
-        return !(env && env[0] == '\0' + 1);
+        return !(env && env[0] == '0');
     }();
     if (!enabled)
         return;
