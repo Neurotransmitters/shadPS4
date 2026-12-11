@@ -320,15 +320,22 @@ UdpProbeInfo ProbeShadNetUdp(const std::string& host, u16 port, u32 timeout_ms) 
         info.detail = "No shadNet matching/STUN UDP response before timeout";
         return info;
     }
+    const u16 observed_port =
+        static_cast<u16>((static_cast<u16>(response[10]) << 8) | response[11]);
+    const bool observed_ip_valid =
+        response[6] != 0 || response[7] != 0 || response[8] != 0 || response[9] != 0;
     const bool valid = response[0] == 0xFF && response[1] == 0x83 && response[2] == 0xFF &&
                        response[3] == 0xFF && response[4] == 0xFF && response[5] == 0xFF &&
-                       (response[10] != 0 || response[11] != 0);
+                       observed_ip_valid && observed_port != 0;
     if (!valid) {
-        info.detail = "shadNet UDP service replied with an invalid signaling frame";
+        info.detail = "shadNet UDP service replied, but its mapped IPv4 endpoint was invalid";
         return info;
     }
     info.reachable = true;
-    info.detail = "Matching/STUN UDP response received on port " + std::to_string(port);
+    info.detail = "Matching/STUN response received; server observed " +
+                  std::to_string(response[6]) + "." + std::to_string(response[7]) + "." +
+                  std::to_string(response[8]) + "." + std::to_string(response[9]) + ":" +
+                  std::to_string(observed_port);
     return info;
 }
 
@@ -599,22 +606,29 @@ bool ProbeThdStun(std::string& detail, u32 timeout_ms) {
     ::setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&receive_timeout),
                  sizeof(receive_timeout));
 
-    std::array<u8, 20> request{};
-    request[1] = 0x01; // STUN Binding Request
+    // Match the THD client: STUN Binding Request plus BBHOST-HELLO ("bbr1", zero relay token).
+    // The server may return a BBHOST-RELAY attribute alongside the mapped endpoint.
+    std::array<u8, 36> request{};
+    request[1] = 0x01;
+    request[3] = 0x10;
     request[4] = 0x21;
     request[5] = 0x12;
     request[6] = 0xA4;
     request[7] = 0x42;
     std::random_device random;
-    for (std::size_t i = 8; i < request.size(); ++i)
+    for (std::size_t i = 8; i < 20; ++i)
         request[i] = static_cast<u8>(random());
+    request[20] = 0x81;
+    request[21] = 0x00;
+    request[23] = 0x0C;
+    std::memcpy(request.data() + 24, "bbr1", 4);
 
     const int sent = ::sendto(sock, reinterpret_cast<const char*>(request.data()),
                               static_cast<int>(request.size()), 0, addresses->ai_addr,
                               static_cast<int>(addresses->ai_addrlen));
     ::freeaddrinfo(addresses);
     if (sent != static_cast<int>(request.size())) {
-        detail = "STUN Binding Request could not be sent";
+        detail = "STUN Binding Request with BBHOST-HELLO could not be sent";
         SHAD_CLOSE(sock);
         return false;
     }
@@ -634,13 +648,47 @@ bool ProbeThdStun(std::string& detail, u32 timeout_ms) {
         detail = "No STUN response before timeout";
         return false;
     }
-    const bool valid = response[0] == 0x01 && response[1] == 0x01 &&
-                       std::equal(request.begin() + 8, request.end(), response.begin() + 8);
-    if (!valid) {
+
+    const auto read_u16 = [](const u8* value) {
+        return static_cast<u16>((static_cast<u16>(value[0]) << 8) | value[1]);
+    };
+    const u16 message_length = read_u16(response.data() + 2);
+    const std::size_t message_end = 20 + message_length;
+    const bool valid_header =
+        response[0] == 0x01 && response[1] == 0x01 &&
+        std::equal(request.begin() + 8, request.begin() + 20, response.begin() + 8) &&
+        message_end <= static_cast<std::size_t>(received);
+    if (!valid_header) {
         detail = "STUN server replied with an invalid Binding Response";
         return false;
     }
-    detail = "STUN Binding Response received";
+
+    bool mapped_endpoint = false;
+    bool relay_available = false;
+    for (std::size_t offset = 20; offset + 4 <= message_end;) {
+        const u16 attribute_type = read_u16(response.data() + offset);
+        const u16 attribute_length = read_u16(response.data() + offset + 2);
+        const std::size_t value_offset = offset + 4;
+        if (value_offset + attribute_length > message_end)
+            break;
+        const u8* value = response.data() + value_offset;
+        if ((attribute_type == 0x0001 || attribute_type == 0x0020 ||
+             attribute_type == 0x8020) &&
+            attribute_length >= 8 && value[1] == 0x01) {
+            mapped_endpoint = true;
+        } else if (attribute_type == 0x8101 && attribute_length >= 20 &&
+                   std::memcmp(value, "bbr1", 4) == 0) {
+            relay_available = true;
+        }
+        offset += 4 + ((attribute_length + 3u) & ~std::size_t{3});
+    }
+
+    if (!mapped_endpoint) {
+        detail = "STUN response received without a mapped IPv4 endpoint";
+        return false;
+    }
+    detail = relay_available ? "STUN mapped endpoint received; THD BBHOST relay allocation offered"
+                             : "STUN mapped endpoint received; no THD relay allocation offered";
     return true;
 }
 } // namespace

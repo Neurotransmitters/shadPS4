@@ -9,8 +9,10 @@
 
 #include "common/logging/log.h"
 #include "common/singleton.h"
+#include "core/emulator_settings.h"
 #include "core/libraries/net/net.h"
 #include "core/libraries/net/net_p2p.h"
+#include "core/libraries/net/net_upnp.h"
 #include "core/libraries/net/net_util.h"
 #include "core/libraries/network/netctl.h"
 #include "core/libraries/np/np_error.h"
@@ -54,6 +56,15 @@ bool SendMatching2StunPing(const ContextObject& ctx) {
     }
     if (!NpSignaling::Transport::EnsureTransport()) {
         return false;
+    }
+
+    // Discovery alone does not create a router mapping. Forward the actual bound P2P port
+    // once Matching2 has opened its UDP transport.
+    if (EmulatorSettings.IsUPnPEnabled()) {
+        const u16 p2p_port = Libraries::Net::GetP2PBoundPort();
+        if (p2p_port != 0) {
+            Libraries::Net::UPnPClient::Instance().MapPortAsync(p2p_port);
+        }
     }
 
     const u32 server_addr = NpSignaling::Transport::MmServerAddr();

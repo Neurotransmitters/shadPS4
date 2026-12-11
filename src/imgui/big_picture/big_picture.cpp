@@ -268,7 +268,8 @@ static void MajkaStartNetworkTest() {
 
             const bool handshakeOk = probe.result == ShadNet::ProbeResult::Ok;
             const bool loginOk = login.attempted && login.credentials_valid;
-            const bool ok = handshakeOk && webApi.reachable && loginOk;
+            const bool loginServicesOk = handshakeOk && webApi.reachable && loginOk;
+            const bool ok = loginServicesOk && udp.reachable;
             std::string result =
                 fmt::format("shadNet TCP ServerInfo {}:{}: {}.", host, port, probe.detail) +
                 fmt::format("\nshadNet WebAPI {}: {}.", webApiEndpoint, webApi.detail) +
@@ -277,6 +278,9 @@ static void MajkaStartNetworkTest() {
                 fmt::format("\nshadNet account login: {}.", login.detail);
             if (probe.result != ShadNet::ProbeResult::Ok)
                 result += "\nAccount login skipped because the TCP ServerInfo handshake failed.";
+            else if (loginServicesOk && !udp.reachable)
+                result += "\nshadNet login works, but Matching2/P2P is not ready: co-op and PvP "
+                          "need a valid UDP response from the configured Matching2 port.";
             {
                 std::lock_guard lock(majkaNetTestMutex);
                 majkaNetTestResult = std::move(result);
@@ -291,7 +295,8 @@ static void MajkaStartThdTest() {
     if (majkaThdTestThread.joinable())
         majkaThdTestThread.join();
 
-    const User* user = UserManagement.GetUserByID(majkaSelectedUser);
+    // The THD backend is configured from controller slot 1 in InitHLELibs.
+    const User* user = UserManagement.GetUserByPlayerIndex(1);
     const std::string token = user ? user->thd_token : std::string{};
     const std::string onlineId = user ? user->thd_online_id : std::string{};
     majkaThdTestState.store(1);
@@ -616,7 +621,7 @@ static void DrawMajkaNetworkPage() {
         majkaNetworkMessage = "Network settings saved.";
     }
     ImGui::SameLine();
-    if (ImGui::Button("Test shadNet Connection"))
+    if (ImGui::Button("Test shadNet Login + P2P"))
         MajkaStartNetworkTest();
     ImGui::SameLine();
     if (ImGui::Button("Test THD Connection"))
@@ -652,13 +657,11 @@ static void DrawMajkaNetworkPage() {
     }
     ImGui::Separator();
     ImGui::TextWrapped(
-        "shadNet checks TCP ServerInfo, the configured optional Matching2 UDP port, WebAPI HTTP "
-        "reachability and, when profile NPID/password are present, performs a real account login "
-        "and confirms the bearer-token response. Matching2 UDP is optional and requires "
-        "Matching2Enabled on the server; its port is configured separately from the TCP port. THD "
-        "checks account web reachability on HTTPS 443, Bloodborne ss.info on HTTPS 20443, session "
-        "HTTPS 18671, STUN UDP 3478, and the selected profile token through /np/events/poll on "
-        "HTTPS 18671. The session service check is the required gameplay authentication test.");
+        "shadNet checks TCP ServerInfo, WebAPI HTTP, a real profile login and the Matching2 UDP "
+        "response. Login and asynchronous online data can work without UDP, but co-op/PvP requires "
+        "the configured Matching2 port to answer. THD checks account web reachability on HTTPS 443, "
+        "Bloodborne ss.info on HTTPS 20443, session HTTPS 18671, STUN UDP 3478 (including its "
+        "BBHOST relay offer), and the profile token through /np/events/poll on HTTPS 18671.");
 }
 
 static bool MajkaHasNonWhitespace(const std::string& value) {
@@ -707,7 +710,7 @@ static void DrawMajkaProfilesPage() {
         }
         ImGui::Separator();
         ImGui::Text("The Hunter's Dream Account");
-        if (ImGui::Checkbox("Enable THD for this profile", &user->thd_enabled) &&
+        if (ImGui::Checkbox("Enable THD backend instead of shadNet", &user->thd_enabled) &&
             user->thd_enabled) {
             user->shadnet_enabled = false;
         }
@@ -718,6 +721,9 @@ static void DrawMajkaProfilesPage() {
         ImGui::SetNextItemWidth(-1);
         InputTextString("##majka_thd_token", &user->thd_token, ImGuiInputTextFlags_Password);
         ImGui::TextDisabled("THD credentials are separate from the shadNet NPID and password.");
+        ImGui::TextDisabled("THD replaces the game's NP/sceNet backend; it is not an extra shadNet login.");
+        ImGui::TextDisabled("For classic shadNet + Host Override, leave THD disabled.");
+        ImGui::TextDisabled("THD reads controller slot 1. Set this profile as Primary before testing or launching.");
         ImGui::TextDisabled("The THD token is stored in this local user profile.");
         ImGui::TextDisabled("Authentication server: %s",
                             EmulatorSettings.GetShadNetServer().c_str());

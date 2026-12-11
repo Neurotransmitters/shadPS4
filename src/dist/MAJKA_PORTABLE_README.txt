@@ -1,27 +1,46 @@
-SPDX-License-Identifier: GPL-2.0-or-later
+MAJKA PORTABLE PACKAGE
 
-MAJKA PORTABLE START
+PACKAGE FILES
+- shadPS4.exe: the emulator core with the integrated Majka Big Picture interface.
+- Majka.exe: a small Windows bridge for launching Majka through QtLauncher.
+- Majka.bat: a standalone launch shortcut.
+- MAJKA_PORTABLE_README.txt: this guide.
 
-1. Keep Majka.bat and shadPS4.exe in the same folder.
-2. Double-click Majka.bat to open the MAJKA Big Picture interface.
-3. Add or select your Bloodborne game folder in the interface.
+STANDALONE USE
+Keep Majka.exe, shadPS4.exe and Majka.bat together in one folder.
+Run Majka.exe or Majka.bat. If a "user" folder exists in the working folder,
+shadPS4 stores its configuration and data there; otherwise it uses the normal
+Windows application-data location.
 
-IMPORTANT
+USE WITH THE OFFICIAL QTLAUNCHER PORTABLE PACKAGE
+Do not replace or delete QtLauncher.exe, its Qt DLLs, or your existing emulator
+versions. QtLauncher is a frontend and stores its portable data in the root
+"user" and "launcher" folders. Its emulator versions are stored below
+"launcher\versions".
 
-MAJKA is integrated into shadPS4.exe. Majka.bat only starts that executable
-with the --big-picture option; there is no separate Majka.exe at this stage.
+1. In the QtLauncher portable root, create:
+   launcher\versions\Majka
+2. Copy BOTH Majka.exe and shadPS4.exe from this package into that Majka folder.
+3. Open QtLauncher > Version Manager > Add Custom Version.
+4. Select launcher\versions\Majka\Majka.exe and name the version "Majka".
+5. Select "Majka" in the version selector and launch Bloodborne.
 
-MAJKA does not use Qt. Qt6 DLLs and Qt Launcher support files are not runtime
-dependencies of MAJKA. You may keep the Qt Launcher files in the folder if you
-still want to use Qt Launcher, but MAJKA does not load them.
+Majka.exe starts its sibling shadPS4.exe with --big-picture and --same-process,
+forwards the standard input/output handles used by QtLauncher IPC, and preserves
+QtLauncher's working directory. This lets the emulator continue to use the
+portable root "user" folder instead of creating a second profile folder beside
+the version executable.
 
-Do not delete shadPS4.exe: it contains the emulator and the MAJKA interface.
-The launcher changes its working directory to this folder. If a "user" folder
-exists beside shadPS4.exe, shadPS4 uses it for portable settings, profiles,
-saves and logs. If it does not exist, the normal Windows AppData location is
-used: %APPDATA%\shadPS4. To make an existing installation portable, copy that
-shadPS4 data folder into a new "user" folder beside the executable.
+Keep your original shadPS4 version as a fallback. Do not remove it until the
+Majka build has been tested on your machine.
 
-The package does not include Bloodborne game files, firmware, keys, or
-graphics-driver components. Use your own legally obtained game dump and the
-required system/Vulkan drivers.
+RUNTIME REQUIREMENTS
+Majka does not use Qt DLLs. Do not copy QtLauncher DLLs or Lantern/Supermedo DLLs
+into the Majka version folder. Keep the Microsoft Visual C++ 2022 runtime and
+a current Vulkan-capable graphics driver installed.
+
+NETWORK MODES
+- Classic shadNet + Host Override: enable shadNet for the primary profile and
+  leave the THD backend disabled. Use the four Bloodborne Host Override rules.
+- THD backend: this is a separate NP/sceNet backend using the THD Online ID and
+  token. It replaces the game's shadNet NP path; it is not a second shadNet login.
