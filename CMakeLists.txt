@@ -1508,6 +1508,11 @@ elseif (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD")
 endif()
 
 if (WIN32)
+    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/src/dist/Majka.bat
+                   ${CMAKE_CURRENT_BINARY_DIR}/Majka.bat COPYONLY)
+    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/src/dist/MAJKA_PORTABLE_README.txt
+                   ${CMAKE_CURRENT_BINARY_DIR}/MAJKA_PORTABLE_README.txt COPYONLY)
+
     target_link_libraries(shadps4 PRIVATE mincore wepoll wbemuuid)
 
     if (MSVC)
