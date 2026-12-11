@@ -65,7 +65,7 @@ bool InputTextString(const char* label, std::string* value,
     // This also avoids growing the string's capacity by one byte on every frame.
     constexpr size_t minBufferSize = 8192;
     const size_t bufferSize = std::max(value->size() + 1, minBufferSize);
-    std::vector<char> buffer(bufferSize, '\\0');
+    std::vector<char> buffer(bufferSize, '\0');
     if (!value->empty()) {
         std::memcpy(buffer.data(), value->data(), value->size());
     }
