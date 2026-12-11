@@ -6,6 +6,7 @@
 #include <cstring>
 #include <random>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <httplib.h>
 #include <nlohmann/json.hpp>
@@ -258,9 +259,18 @@ HttpProbeInfo ProbeLocalUdpPort(u16 port) {
         SHAD_CLOSE(sock);
         return info;
     }
+    sockaddr_in bound{};
+#ifdef _WIN32
+    int bound_size = sizeof(bound);
+#else
+    socklen_t bound_size = sizeof(bound);
+#endif
+    if (::getsockname(sock, reinterpret_cast<sockaddr*>(&bound), &bound_size) == 0)
+        info.status = ntohs(bound.sin_port);
+    else
+        info.status = port;
     info.reachable = true;
-    info.status = port;
-    info.detail = "UDP port " + std::to_string(port) + " is available locally";
+    info.detail = "UDP port " + std::to_string(info.status) + " is available locally";
     SHAD_CLOSE(sock);
     return info;
 }
@@ -292,6 +302,66 @@ HttpProbeInfo ProbeWebApi(const std::string& url, u32 timeout_ms) {
 }
 
 namespace {
+std::string DecodeBase64(std::string_view input) {
+    constexpr std::string_view alphabet =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::array<int, 256> values{};
+    values.fill(-1);
+    for (std::size_t i = 0; i < alphabet.size(); ++i)
+        values[static_cast<unsigned char>(alphabet[i])] = static_cast<int>(i);
+
+    std::string output;
+    int value = 0;
+    int bits = -8;
+    for (const unsigned char c : input) {
+        if (c == '=')
+            break;
+        if (std::isspace(c))
+            continue;
+        const int digit = values[c];
+        if (digit < 0)
+            return {};
+        value = (value << 6) | digit;
+        bits += 6;
+        if (bits >= 0) {
+            output.push_back(static_cast<char>((value >> bits) & 0xFF));
+            bits -= 8;
+        }
+    }
+    return output;
+}
+
+HttpProbeInfo ProbeThdGameApi(u32 timeout_ms) {
+    HttpProbeInfo info;
+    try {
+        httplib::Client client("https://thehuntersdream.com:20443");
+        client.set_connection_timeout(std::chrono::milliseconds(timeout_ms));
+        client.set_read_timeout(std::chrono::milliseconds(timeout_ms));
+        client.set_write_timeout(std::chrono::milliseconds(timeout_ms));
+        client.set_keep_alive(false);
+        const auto response = client.Get("/bb-eu/ss.info");
+        if (!response) {
+            info.detail = "Game API request failed: " + httplib::to_string(response.error());
+            return info;
+        }
+        info.status = response->status;
+        if (response->status != 200) {
+            info.detail = "Game API returned HTTP " + std::to_string(response->status);
+            return info;
+        }
+        const std::string xml = DecodeBase64(response->body);
+        if (xml.find("<api_") == std::string::npos) {
+            info.detail = "HTTP 200, but the response is not a valid Bloodborne ss.info document";
+            return info;
+        }
+        info.reachable = true;
+        info.detail = "Valid Bloodborne ss.info received over HTTPS";
+    } catch (const std::exception& e) {
+        info.detail = std::string("Game API probe failed: ") + e.what();
+    }
+    return info;
+}
+
 HttpProbeInfo ProbeThdHttps(const std::string& url, const std::string& path, u32 timeout_ms) {
     HttpProbeInfo info;
     try {
@@ -394,8 +464,7 @@ bool ProbeThdStun(std::string& detail, u32 timeout_ms) {
 
 ThdProbeInfo ProbeTheHuntersDream(const std::string& token, u32 timeout_ms) {
     ThdProbeInfo info;
-    info.game_api =
-        ProbeThdHttps("https://thehuntersdream.com:20443", "/bb-eu/ss.info", timeout_ms);
+    info.game_api = ProbeThdGameApi(timeout_ms);
     info.session_api = ProbeThdHttps("https://thehuntersdream.com:18671", "/", timeout_ms);
     info.stun_reachable = ProbeThdStun(info.stun_detail, timeout_ms);
     if (token.empty()) {
