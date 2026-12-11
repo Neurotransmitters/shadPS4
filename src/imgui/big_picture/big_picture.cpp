@@ -5,26 +5,27 @@
 #include <array>
 #include <atomic>
 #include <bit>
-#include <cerrno>
 #include <cctype>
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
-#include <mutex>
-#include <thread>
-#include <string>
 #include <fstream>
-#include <stb_image.h>
-#include <nlohmann/json.hpp>
+#include <mutex>
+#include <string>
+#include <thread>
+
 #include <ImGuiFileDialog.h>
+#include <nlohmann/json.hpp>
+#include <stb_image.h>
 
 #include "common/logging/log.h"
 #include "common/path_util.h"
 #include "core/devtools/layer.h"
 #include "core/emulator_settings.h"
-#include "core/user_settings.h"
 #include "core/file_format/psf.h"
 #include "core/file_sys/fs.h"
 #include "core/file_sys/ifile.h"
+#include "core/user_settings.h"
 #include "emulator.h"
 #include "imgui/big_picture/big_picture.h"
 #include "imgui/big_picture/imgui_impl_sdl3_big_picture.h"
@@ -164,7 +165,6 @@ void SetGameIcons(std::vector<IconInfo>& gameIcons) {
     }
 }
 
-
 struct MajkaOverrideRow {
     std::string match;
     std::string target;
@@ -211,25 +211,30 @@ static bool MajkaProbeTcp(const std::string& host, const std::string& port, std:
     bool connected = false;
     error = "Could not connect to " + host + ":" + port + ".";
     for (addrinfo* address = addresses; address && !connected; address = address->ai_next) {
-        ShadSocketHandle sock = ::socket(address->ai_family, address->ai_socktype, address->ai_protocol);
-        if (sock == SHAD_INVALID_SOCK) continue;
+        ShadSocketHandle sock =
+            ::socket(address->ai_family, address->ai_socktype, address->ai_protocol);
+        if (sock == SHAD_INVALID_SOCK)
+            continue;
 #ifdef _WIN32
         u_long nonblocking = 1;
         ioctlsocket(sock, FIONBIO, &nonblocking);
 #else
         const int oldFlags = fcntl(sock, F_GETFL, 0);
-        if (oldFlags >= 0) fcntl(sock, F_SETFL, oldFlags | O_NONBLOCK);
+        if (oldFlags >= 0)
+            fcntl(sock, F_SETFL, oldFlags | O_NONBLOCK);
 #endif
 #ifdef _WIN32
         const int rc = ::connect(sock, address->ai_addr, static_cast<int>(address->ai_addrlen));
 #else
-        const int rc = ::connect(sock, address->ai_addr, static_cast<socklen_t>(address->ai_addrlen));
+        const int rc =
+            ::connect(sock, address->ai_addr, static_cast<socklen_t>(address->ai_addrlen));
 #endif
         bool ready = (rc == 0);
         if (!ready) {
 #ifdef _WIN32
             const int connectError = WSAGetLastError();
-            const bool inProgress = connectError == WSAEWOULDBLOCK || connectError == WSAEINPROGRESS;
+            const bool inProgress =
+                connectError == WSAEWOULDBLOCK || connectError == WSAEINPROGRESS;
 #else
             const bool inProgress = errno == EINPROGRESS;
 #endif
@@ -256,7 +261,8 @@ static bool MajkaProbeTcp(const std::string& host, const std::string& port, std:
 #else
                                    &socketError,
 #endif
-                                   &errorLength) == 0 && socketError == 0) {
+                                   &errorLength) == 0 &&
+                        socketError == 0) {
                         ready = true;
                     }
                 }
@@ -348,7 +354,8 @@ static void MajkaLoadOverrides() {
                 }
             }
         } catch (const std::exception& e) {
-            LOG_ERROR(ImGui, "Majka: failed to read host overrides {}: {}", path.string(), e.what());
+            LOG_ERROR(ImGui, "Majka: failed to read host overrides {}: {}", path.string(),
+                      e.what());
         }
     } else if (majkaOverridesPerGame && majkaTitleId == "CUSA03173") {
         // Bloodborne defaults: all four THD routes are enabled from the first run.
@@ -618,7 +625,8 @@ static bool MajkaExportOverrides(const std::filesystem::path& path) {
         return false;
     }
     out << root.dump(4) << '\n';
-    majkaNetworkMessage = out.good() ? "Host Override list exported." : "Export failed while writing.";
+    majkaNetworkMessage =
+        out.good() ? "Host Override list exported." : "Export failed while writing.";
     return out.good();
 }
 
