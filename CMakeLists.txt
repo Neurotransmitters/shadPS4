@@ -1509,8 +1509,8 @@ endif()
 
 if (WIN32)
     add_executable(Majka WIN32 src/dist/majka_launcher.cpp)
-    target_compile_definitions(Majka PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-    target_link_libraries(Majka PRIVATE shell32)
+    target_compile_definitions(Majka PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
+    target_link_libraries(Majka PRIVATE shell32 user32)
 
     configure_file(${CMAKE_CURRENT_SOURCE_DIR}/src/dist/Majka.bat
                    ${CMAKE_CURRENT_BINARY_DIR}/Majka.bat COPYONLY)

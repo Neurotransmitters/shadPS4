@@ -1,14 +1,13 @@
 // SPDX-FileCopyrightText: Copyright 2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
 #include <shellapi.h>
 #include <windows.h>
 
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace {
