@@ -190,6 +190,8 @@ static void MajkaStartNetworkTest() {
         return;
     if (majkaNetTestThread.joinable())
         majkaNetTestThread.join();
+    if (majkaThdTestThread.joinable())
+        majkaThdTestThread.join();
 
     std::string endpoint = EmulatorSettings.GetShadNetServer();
     const std::string webApiEndpoint = EmulatorSettings.GetShadNetWebApiServer();
@@ -512,6 +514,9 @@ static void DrawMajkaNetworkPage() {
     ImGui::SameLine();
     if (ImGui::Button("Test shadNet Connection"))
         MajkaStartNetworkTest();
+    ImGui::SameLine();
+    if (ImGui::Button("Test THD Connection"))
+        MajkaStartThdTest();
     const int testState = majkaNetTestState.load();
     if (testState == 1)
         ImGui::TextDisabled("Network test running...");
@@ -523,11 +528,19 @@ static void DrawMajkaNetworkPage() {
     if (!majkaNetworkMessage.empty()) {
         ImGui::TextWrapped("%s", majkaNetworkMessage.c_str());
     }
+    const int thdTestState = majkaThdTestState.load();
+    if (thdTestState == 1)
+        ImGui::TextDisabled("THD diagnostics running...");
+    {
+        std::lock_guard lock(majkaThdTestMutex);
+        if (!majkaThdTestResult.empty())
+            ImGui::TextWrapped("%s", majkaThdTestResult.c_str());
+    }
     ImGui::Separator();
     ImGui::TextWrapped(
-        "This probe performs the same DNS, TCP and ServerInfo handshake checks used at startup. "
-        "It does not log in or validate the password. The emulator performs account authentication "
-        "when shadNet starts. No Discord credentials are requested.");
+        "shadNet checks TCP ServerInfo on the authentication port and HTTP reachability on the "
+        "configured WebAPI URL. It does not validate NPID/password. THD checks game API HTTPS "
+        "20443, session HTTPS 18671, STUN UDP 3478 and the selected profile token.");
 }
 
 static bool MajkaHasNonWhitespace(const std::string& value) {
