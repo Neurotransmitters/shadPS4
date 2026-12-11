@@ -73,6 +73,10 @@ u16 UPnPClient::GetExternalPort() const {
     return m_external_port.load();
 }
 
+bool UPnPClient::IsPortMappingSuccessful() const {
+    return m_mapping_succeeded.load();
+}
+
 void UPnPClient::DiscoverThread() {
     int error = 0;
     UPNPDev* devlist = upnpDiscover(2000, nullptr, nullptr, UPNP_LOCAL_PORT_ANY, 0, 2, &error);
@@ -120,6 +124,7 @@ void UPnPClient::DiscoverThread() {
 }
 
 void UPnPClient::AddMapping(u16 port) {
+    m_mapping_succeeded.store(false);
     if (!m_p2p_features_enabled.load())
         return;
 
@@ -132,9 +137,11 @@ void UPnPClient::AddMapping(u16 port) {
                             port_str.c_str(), m_lan_addr, "shadPS4", "UDP", nullptr, "0");
 
     if (ret == UPNPCOMMAND_SUCCESS) {
+        m_mapping_succeeded.store(true);
         m_external_port.store(port);
         LOG_INFO(Lib_Net, "UPNP: mapped UDP port {}", port);
     } else {
+        m_mapping_succeeded.store(false);
         // Store the requested port as best-guess even on failure so callers still get a value.
         m_external_port.store(port);
         LOG_WARNING(Lib_Net, "UPNP: failed to map port {} ({})", port, strupnperror(ret));
@@ -146,6 +153,7 @@ void UPnPClient::MapPortAsync(u16 port) {
     if (m_map_thread.joinable())
         m_map_thread.join();
     m_map_thread = std::thread([this, port] {
+        m_mapping_succeeded.store(false);
         if (!WaitReady(10'000)) {
             LOG_INFO(Lib_Net, "UPNP: no IGD, UDP port {} is not forwarded", port);
             return;
