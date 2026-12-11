@@ -161,10 +161,10 @@ void NpHandler::Initialize() {
             return;
         }
         if (primary_user->shadnet_enabled) {
-            LOG_WARNING(
-                NpHandler,
-                "primary user_id={} ('{}') has both THD and shadNet enabled; using THD for this run",
-                primary_user->user_id, primary_user->user_name);
+            LOG_WARNING(NpHandler,
+                        "primary user_id={} ('{}') has both THD and shadNet enabled; using THD for "
+                        "this run",
+                        primary_user->user_id, primary_user->user_name);
         }
         LOG_INFO(NpHandler, "Using The Hunter's Dream account from primary profile '{}'",
                  primary_user->user_name);
