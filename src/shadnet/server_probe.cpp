@@ -114,10 +114,24 @@ ProbeInfo ProbeServer(const std::string& host, u16 port, u32 timeout_ms) {
         const int selected = ::select(static_cast<int>(sock) + 1, nullptr, &wfds, nullptr, &tv);
         if (selected > 0) {
             socklen_t len = sizeof(connect_error);
-            ::getsockopt(sock, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&connect_error), &len);
-            connected = (connect_error == 0);
+            if (::getsockopt(sock, SOL_SOCKET, SO_ERROR,
+                             reinterpret_cast<char*>(&connect_error), &len) == 0) {
+                connected = (connect_error == 0);
+            } else {
+#ifdef _WIN32
+                connect_error = WSAGetLastError();
+#else
+                connect_error = errno;
+#endif
+            }
         } else if (selected == 0) {
             connect_timed_out = true;
+        } else {
+#ifdef _WIN32
+            connect_error = WSAGetLastError();
+#else
+            connect_error = errno;
+#endif
         }
     } else {
         connect_error = initial_connect_error;
