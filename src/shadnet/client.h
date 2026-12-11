@@ -305,7 +305,8 @@ public:
     ShadNetClient& operator=(const ShadNetClient&) = delete;
 
     void Start(const std::string& host, u16 port, const std::string& npid,
-               const std::string& password, const std::string& token = {});
+               const std::string& password, const std::string& token = {},
+               const std::string& title_id = {}, const std::string& title_name = {});
     void Stop();
 
     ShadNetState WaitForConnection();
@@ -407,6 +408,8 @@ private:
     std::string m_npid;
     std::string m_password;
     std::string m_token;
+    std::string m_title_id;
+    std::string m_title_name;
     bool m_appear_offline = false; // user's Appear-Offline preference (sent at login)
 
     std::atomic<bool> m_terminate{false};
