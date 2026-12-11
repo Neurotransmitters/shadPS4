@@ -65,12 +65,15 @@ ShadNetClient::~ShadNetClient() {
 }
 
 void ShadNetClient::Start(const std::string& host, u16 port, const std::string& npid,
-                          const std::string& password, const std::string& token) {
+                          const std::string& password, const std::string& token,
+                          const std::string& title_id, const std::string& title_name) {
     m_host = host;
     m_port = port;
     m_npid = npid;
     m_password = password;
     m_token = token;
+    m_title_id = title_id;
+    m_title_name = title_name;
     m_terminate = false;
     m_thread_connect = std::thread(&ShadNetClient::ConnectThread, this);
 }
@@ -203,8 +206,10 @@ void ShadNetClient::ConnectThread() {
     req.set_password(m_password);
     if (!m_token.empty())
         req.set_token(m_token);
-    req.set_title_id(std::string(Common::ElfInfo::Instance().GameSerial()));
-    req.set_title_name(std::string(Common::ElfInfo::Instance().Title()));
+    req.set_title_id(m_title_id.empty() ? std::string(Common::ElfInfo::Instance().GameSerial())
+                                         : m_title_id);
+    req.set_title_name(m_title_name.empty() ? std::string(Common::ElfInfo::Instance().Title())
+                                            : m_title_name);
     // Appear-Offline preference. shadNet handles us as offline for everyone else while set.
     req.set_appear_offline(m_appear_offline);
 
