@@ -672,8 +672,7 @@ bool ProbeThdStun(std::string& detail, u32 timeout_ms) {
         if (value_offset + attribute_length > message_end)
             break;
         const u8* value = response.data() + value_offset;
-        if ((attribute_type == 0x0001 || attribute_type == 0x0020 ||
-             attribute_type == 0x8020) &&
+        if ((attribute_type == 0x0001 || attribute_type == 0x0020 || attribute_type == 0x8020) &&
             attribute_length >= 8 && value[1] == 0x01) {
             mapped_endpoint = true;
         } else if (attribute_type == 0x8101 && attribute_length >= 20 &&

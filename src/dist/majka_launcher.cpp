@@ -3,8 +3,8 @@
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include <windows.h>
 #include <shellapi.h>
+#include <windows.h>
 
 #include <filesystem>
 #include <string>
@@ -55,8 +55,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         return 1;
     }
 
-    const std::filesystem::path launcher_path(
-        std::wstring(module_path.data(), module_length));
+    const std::filesystem::path launcher_path(std::wstring(module_path.data(), module_length));
     const std::filesystem::path launcher_dir = launcher_path.parent_path();
     const std::filesystem::path emulator_path = launcher_dir / L"shadPS4.exe";
     std::error_code filesystem_error;
@@ -69,9 +68,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     // Preserve that working directory so the emulator sees the same portable profile.
     const std::filesystem::path current_dir = std::filesystem::current_path(filesystem_error);
     const bool has_portable_root =
-        !filesystem_error &&
-        (std::filesystem::exists(current_dir / L"launcher") ||
-         std::filesystem::exists(current_dir / L"user"));
+        !filesystem_error && (std::filesystem::exists(current_dir / L"launcher") ||
+                              std::filesystem::exists(current_dir / L"user"));
     if (!has_portable_root && !SetCurrentDirectoryW(launcher_dir.c_str())) {
         ShowError(L"Could not set the Majka working directory.");
         return 1;

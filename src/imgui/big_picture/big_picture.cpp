@@ -659,7 +659,8 @@ static void DrawMajkaNetworkPage() {
     ImGui::TextWrapped(
         "shadNet checks TCP ServerInfo, WebAPI HTTP, a real profile login and the Matching2 UDP "
         "response. Login and asynchronous online data can work without UDP, but co-op/PvP requires "
-        "the configured Matching2 port to answer. THD checks account web reachability on HTTPS 443, "
+        "the configured Matching2 port to answer. THD checks account web reachability on HTTPS "
+        "443, "
         "Bloodborne ss.info on HTTPS 20443, session HTTPS 18671, STUN UDP 3478 (including its "
         "BBHOST relay offer), and the profile token through /np/events/poll on HTTPS 18671.");
 }
@@ -721,9 +722,11 @@ static void DrawMajkaProfilesPage() {
         ImGui::SetNextItemWidth(-1);
         InputTextString("##majka_thd_token", &user->thd_token, ImGuiInputTextFlags_Password);
         ImGui::TextDisabled("THD credentials are separate from the shadNet NPID and password.");
-        ImGui::TextDisabled("THD replaces the game's NP/sceNet backend; it is not an extra shadNet login.");
+        ImGui::TextDisabled(
+            "THD replaces the game's NP/sceNet backend; it is not an extra shadNet login.");
         ImGui::TextDisabled("For classic shadNet + Host Override, leave THD disabled.");
-        ImGui::TextDisabled("THD reads controller slot 1. Set this profile as Primary before testing or launching.");
+        ImGui::TextDisabled("THD reads controller slot 1. Set this profile as Primary before "
+                            "testing or launching.");
         ImGui::TextDisabled("The THD token is stored in this local user profile.");
         ImGui::TextDisabled("Authentication server: %s",
                             EmulatorSettings.GetShadNetServer().c_str());
@@ -761,8 +764,8 @@ static void DrawMajkaProfilesPage() {
                 manager.Save();
                 majkaNetworkMessage =
                     user->thd_enabled
-                        ? "THD credentials saved for this profile. THD initializes when the local "
-                          "user signs in."
+                        ? "THD credentials saved. Set this profile as Primary User (slot 1) before "
+                          "launching the THD backend."
                         : (user->shadnet_enabled
                                ? "shadNet credentials saved for this profile. Account login occurs "
                                  "when the emulator starts shadNet."
