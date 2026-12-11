@@ -28,4 +28,23 @@ struct ProbeInfo {
 
 ProbeInfo ProbeServer(const std::string& host, u16 port, u32 timeout_ms = SHAD_PROBE_TIMEOUT_MS);
 
+struct HttpProbeInfo {
+    bool reachable = false;
+    int status = 0;
+    std::string detail;
+};
+
+HttpProbeInfo ProbeWebApi(const std::string& url, u32 timeout_ms = SHAD_PROBE_TIMEOUT_MS);
+
+struct ThdProbeInfo {
+    HttpProbeInfo game_api;
+    HttpProbeInfo session_api;
+    HttpProbeInfo authentication;
+    bool stun_reachable = false;
+    std::string stun_detail;
+};
+
+ThdProbeInfo ProbeTheHuntersDream(const std::string& token,
+                                  u32 timeout_ms = SHAD_PROBE_TIMEOUT_MS);
+
 } // namespace ShadNet
