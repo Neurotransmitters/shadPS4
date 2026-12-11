@@ -14,6 +14,7 @@
 #include <fstream>
 #include <stb_image.h>
 #include <nlohmann/json.hpp>
+#include <ImGuiFileDialog.h>
 
 #include "common/logging/log.h"
 #include "common/path_util.h"
@@ -516,6 +517,65 @@ static void DrawMajkaProfilesPage() {
     ImGui::EndGroup();
 }
 
+static bool MajkaImportOverrides(const std::filesystem::path& path) {
+    std::ifstream in(path);
+    if (!in) {
+        majkaNetworkMessage = "Cannot open import file: " + path.string();
+        return false;
+    }
+    try {
+        nlohmann::json root;
+        in >> root;
+        if (!root.is_object()) {
+            majkaNetworkMessage = "Import file must contain a JSON object.";
+            return false;
+        }
+        std::vector<MajkaOverrideRow> imported;
+        for (auto it = root.begin(); it != root.end(); ++it) {
+            if (!it.value().is_string()) continue;
+            std::string match = it.key();
+            bool enabled = true;
+            if (!match.empty() && match.front() == '_') {
+                enabled = false;
+                match.erase(match.begin());
+            }
+            imported.push_back({match, it.value().get<std::string>(), enabled});
+        }
+        majkaOverrideRows = std::move(imported);
+        majkaSelectedOverride = -1;
+        majkaNetworkMessage = "Imported " + std::to_string(majkaOverrideRows.size()) + " rules. Save to apply.";
+        return true;
+    } catch (const std::exception& e) {
+        majkaNetworkMessage = std::string("Invalid JSON: ") + e.what();
+        return false;
+    }
+}
+
+static bool MajkaExportOverrides(const std::filesystem::path& path) {
+    nlohmann::json root = nlohmann::json::object();
+    for (const auto& row : majkaOverrideRows) {
+        if (row.match.empty() && row.target.empty()) continue;
+        if (!MajkaValidEndpoint(row.match, false) || !MajkaValidEndpoint(row.target, true)) {
+            majkaNetworkMessage = "Cannot export: invalid host rule.";
+            return false;
+        }
+        const std::string key = row.enabled ? row.match : "_" + row.match;
+        if (root.contains(key)) {
+            majkaNetworkMessage = "Cannot export duplicate host rule: " + row.match;
+            return false;
+        }
+        root[key] = row.target;
+    }
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    if (!out) {
+        majkaNetworkMessage = "Cannot create export file: " + path.string();
+        return false;
+    }
+    out << root.dump(4) << '\n';
+    majkaNetworkMessage = out.good() ? "Host Override list exported." : "Export failed while writing.";
+    return out.good();
+}
+
 static void DrawMajkaOverridesPage() {
     ImGui::Text("HOST OVERRIDE");
     ImGui::Separator();
@@ -569,6 +629,31 @@ static void DrawMajkaOverridesPage() {
     if (ImGui::Button("Add Rule")) {
         majkaOverrideRows.push_back({"", "https://thehuntersdream.com:20443", true});
         majkaSelectedOverride = static_cast<int>(majkaOverrideRows.size()) - 1;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Import JSON")) {
+        ImGuiFileDialog::Instance()->OpenDialog(
+            "MajkaImportOverrides", "Import Host Overrides", "JSON files (*.json){.json}",
+            Common::FS::GetUserPath(Common::FS::PathType::UserDir).string());
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Export JSON")) {
+        ImGuiFileDialog::Instance()->SaveDialog(
+            "MajkaExportOverrides", "Export Host Overrides", "JSON files (*.json){.json}",
+            Common::FS::GetUserPath(Common::FS::PathType::UserDir).string(),
+            MajkaOverridesPath().filename().string());
+    }
+    if (ImGuiFileDialog::Instance()->Display("MajkaImportOverrides")) {
+        if (ImGuiFileDialog::Instance()->IsOk()) {
+            MajkaImportOverrides(ImGuiFileDialog::Instance()->GetFilePathName());
+        }
+        ImGuiFileDialog::Instance()->Close();
+    }
+    if (ImGuiFileDialog::Instance()->Display("MajkaExportOverrides")) {
+        if (ImGuiFileDialog::Instance()->IsOk()) {
+            MajkaExportOverrides(ImGuiFileDialog::Instance()->GetFilePathName());
+        }
+        ImGuiFileDialog::Instance()->Close();
     }
     ImGui::SameLine();
     if (ImGui::Button("Remove Selected") && majkaSelectedOverride >= 0 &&
