@@ -305,6 +305,80 @@ HttpProbeInfo ProbeWebApi(const std::string& url, u32 timeout_ms) {
     return info;
 }
 
+
+ShadNetLoginProbeInfo ProbeShadNetLogin(const std::string& host, u16 port, const std::string& npid,
+                                        const std::string& password, u32 timeout_ms) {
+    ShadNetLoginProbeInfo info;
+    if (host.empty() || npid.empty() || password.empty()) {
+        info.detail = "NPID or password is empty; account login was not attempted";
+        return info;
+    }
+
+    info.attempted = true;
+    ShadNetClient client;
+    client.Start(host, port, npid, password);
+    const auto deadline = std::chrono::steady_clock::now() +
+                          std::chrono::milliseconds(timeout_ms);
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (client.IsAuthenticated()) {
+            info.authenticated = true;
+            info.state = ShadNetState::Ok;
+            info.detail = "Account login accepted; bearer token received";
+            client.Stop();
+            return info;
+        }
+
+        info.state = client.GetState();
+        if (info.state != ShadNetState::Ok)
+            break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+
+    if (info.state == ShadNetState::Ok) {
+        info.detail = "Timed out waiting for the shadNet login reply";
+    } else {
+        switch (info.state) {
+        case ShadNetState::FailureInput:
+            info.detail = "Login input was rejected";
+            break;
+        case ShadNetState::FailureResolve:
+            info.detail = "shadNet hostname could not be resolved";
+            break;
+        case ShadNetState::FailureConnect:
+            info.detail = "shadNet TCP connection failed";
+            break;
+        case ShadNetState::FailureServerInfo:
+            info.detail = "shadNet ServerInfo handshake failed";
+            break;
+        case ShadNetState::FailureAuth:
+            info.detail = "shadNet rejected the account credentials";
+            break;
+        case ShadNetState::FailureAlreadyIn:
+            info.detail = "This account is already logged in";
+            break;
+        case ShadNetState::FailureUsername:
+            info.detail = "shadNet rejected the NPID";
+            break;
+        case ShadNetState::FailurePassword:
+            info.detail = "shadNet rejected the password";
+            break;
+        case ShadNetState::FailureToken:
+            info.detail = "shadNet rejected the account token";
+            break;
+        case ShadNetState::FailureProtocol:
+            info.detail = "shadNet protocol or client version was rejected";
+            break;
+        case ShadNetState::FailureOther:
+            info.detail = "shadNet login failed for an unspecified reason";
+            break;
+        case ShadNetState::Ok:
+            break;
+        }
+    }
+    client.Stop();
+    return info;
+}
+
 namespace {
 std::string DecodeBase64(std::string_view input) {
     constexpr std::string_view alphabet =
