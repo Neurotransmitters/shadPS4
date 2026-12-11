@@ -433,43 +433,13 @@ static void MajkaLoadOverrides() {
                       e.what());
         }
     } else if (majkaOverridesPerGame && majkaTitleId == "CUSA03173") {
-        // Bloodborne defaults: all four THD routes are enabled from the first run.
+        // The four-rule mapping verified with vanilla shadPS4 and The Hunter's Dream.
         majkaOverrideRows = {
-            {"https://ss4.scej-network.jp:20443", "https://thehuntersdream.com", true},
-            {"*.scej-network.jp", "https://thehuntersdream.com", true},
-            {"bb-playlog-test.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
-            {"bb-playlog-prod.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
+            {"https://ss4.scej-network.jp:20443", "https://thehuntersdream.com:20443", true},
+            {"ss4.scej-network.jp", "https://thehuntersdream.com:20443", true},
+            {"bb-playlog-test.s3.amazonaws.com", "https://thehuntersdream.com:20443", true},
+            {"bb-playlog-prod.s3.amazonaws.com", "https://thehuntersdream.com:20443", true},
         };
-    }
-
-    // Upgrade only the exact four-rule THD defaults written by older Majka builds.
-    // Custom destinations are deliberately left untouched.
-    bool migratedThdDefaults = false;
-    if (majkaOverridesPerGame && majkaTitleId == "CUSA03173") {
-        const bool hasWildcardRule =
-            std::any_of(majkaOverrideRows.begin(), majkaOverrideRows.end(),
-                        [](const auto& row) { return row.match == "*.scej-network.jp"; });
-        for (auto& row : majkaOverrideRows) {
-            if (row.target != "https://thehuntersdream.com:20443")
-                continue;
-            if (row.match == "https://ss4.scej-network.jp:20443" ||
-                row.match == "ss4.scej-network.jp") {
-                row.target = "https://thehuntersdream.com";
-                if (row.match == "ss4.scej-network.jp" && !hasWildcardRule)
-                    row.match = "*.scej-network.jp";
-                migratedThdDefaults = true;
-            } else if (row.match == "bb-playlog-test.s3.amazonaws.com" ||
-                       row.match == "bb-playlog-prod.s3.amazonaws.com") {
-                row.target = "https://thehuntersdream.com:18671";
-                migratedThdDefaults = true;
-            }
-        }
-    }
-    if (migratedThdDefaults) {
-        MajkaSaveOverrides();
-        majkaNetworkMessage =
-            "Legacy THD host rules upgraded: game API stays on 20443 and play-log uploads use "
-            "18671. Restart the emulator to reload the rules.";
     }
     majkaOverridesLoaded = true;
 }
@@ -934,12 +904,23 @@ static void DrawMajkaOverridesPage() {
         majkaSelectedOverride = -1;
     }
     ImGui::SameLine();
-    if (ImGui::Button("Restore Bloodborne Defaults")) {
+    if (ImGui::Button("Restore Classic shadPS4 Rules")) {
         majkaTitleId = "CUSA03173";
         majkaOverridesPerGame = true;
         majkaOverrideRows = {
-            {"https://ss4.scej-network.jp:20443", "https://thehuntersdream.com", true},
-            {"*.scej-network.jp", "https://thehuntersdream.com", true},
+            {"https://ss4.scej-network.jp:20443", "https://thehuntersdream.com:20443", true},
+            {"ss4.scej-network.jp", "https://thehuntersdream.com:20443", true},
+            {"bb-playlog-test.s3.amazonaws.com", "https://thehuntersdream.com:20443", true},
+            {"bb-playlog-prod.s3.amazonaws.com", "https://thehuntersdream.com:20443", true},
+        };
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Use THD Backend Ports")) {
+        majkaTitleId = "CUSA03173";
+        majkaOverridesPerGame = true;
+        majkaOverrideRows = {
+            {"https://ss4.scej-network.jp:20443", "https://thehuntersdream.com:20443", true},
+            {"ss4.scej-network.jp", "https://thehuntersdream.com:20443", true},
             {"bb-playlog-test.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
             {"bb-playlog-prod.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
         };
@@ -951,8 +932,9 @@ static void DrawMajkaOverridesPage() {
         MajkaLoadOverrides();
     if (!majkaNetworkMessage.empty())
         ImGui::TextWrapped("%s", majkaNetworkMessage.c_str());
-    ImGui::TextDisabled("Per-game rules replace the global list. Changes are read when the "
-                        "emulator starts; restart after saving.");
+    ImGui::TextDisabled("Classic shadPS4 routes all four hosts to HTTPS 20443. The THD backend "
+                        "uses HTTPS 18671 for play-log uploads. Per-game rules replace the global "
+                        "list; restart after saving.");
 }
 
 static void DrawMajkaHomePage() {
