@@ -348,6 +348,10 @@ void AddGameHeaders(std::vector<std::pair<std::string, std::string>>& headers,
     }
 }
 
+void AddGameHeaders(std::vector<std::pair<std::string, std::string>>& headers) {
+    AddGameHeaders(headers, HostOf(Cfg().auth_base), 20443);
+}
+
 // ---- the dispatcher
 // -------------------------------------------------------------------------------
 
