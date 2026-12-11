@@ -53,6 +53,27 @@ SDL_Renderer* renderer;
 
 namespace {
 
+int InputTextStringResizeCallback(ImGuiInputTextCallbackData* data) {
+    if (data->EventFlag == ImGuiInputTextFlags_CallbackResize) {
+        auto* value = static_cast<std::string*>(data->UserData);
+        IM_ASSERT(data->Buf == value->c_str());
+        value->resize(static_cast<size_t>(data->BufTextLen));
+        data->Buf = value->data();
+    }
+    return 0;
+}
+
+bool InputTextString(const char* label, std::string* value,
+                     ImGuiInputTextFlags flags = ImGuiInputTextFlags_None) {
+    if (value == nullptr) {
+        return false;
+    }
+    value->reserve(value->capacity() + 1);
+    return ImGui::InputText(label, value->data(), value->capacity() + 1,
+                            flags | ImGuiInputTextFlags_CallbackResize,
+                            InputTextStringResizeCallback, value);
+}
+
 std::filesystem::path UpdateChecker(const std::string sceItem, std::filesystem::path game_folder) {
     std::filesystem::path updatedPath = "";
     std::filesystem::path basePath = game_folder.parent_path();
@@ -522,10 +543,10 @@ static void DrawMajkaProfilesPage() {
         ImGui::TextDisabled("Local ID: %d | Player slot: %d", user->user_id, user->player_index);
         ImGui::Text("shadNet NPID");
         ImGui::SetNextItemWidth(-1);
-        ImGui::InputText("##majka_npid", &user->shadnet_npid);
+        InputTextString("##majka_npid", &user->shadnet_npid);
         ImGui::Text("shadNet Password");
         ImGui::SetNextItemWidth(-1);
-        ImGui::InputText("##majka_password", &user->shadnet_password, ImGuiInputTextFlags_Password);
+        InputTextString("##majka_password", &user->shadnet_password, ImGuiInputTextFlags_Password);
         ImGui::Checkbox("Enable shadNet for this profile", &user->shadnet_enabled);
         if (ImGui::Button("Save Profile")) {
             manager.Save();
@@ -642,11 +663,11 @@ static void DrawMajkaOverridesPage() {
             if (ImGui::IsItemActivated()) majkaSelectedOverride = i;
             ImGui::TableSetColumnIndex(1);
             ImGui::SetNextItemWidth(-1);
-            ImGui::InputText("##match", &row.match);
+            InputTextString("##match", &row.match);
             if (ImGui::IsItemActivated()) majkaSelectedOverride = i;
             ImGui::TableSetColumnIndex(2);
             ImGui::SetNextItemWidth(-1);
-            ImGui::InputText("##target", &row.target);
+            InputTextString("##target", &row.target);
             if (ImGui::IsItemActivated()) majkaSelectedOverride = i;
             ImGui::PopID();
         }
