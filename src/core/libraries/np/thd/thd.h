@@ -21,8 +21,10 @@ struct HleModuleDefinition;
 
 namespace BbThd {
 
-// BB_NET_BACKEND=thd.
+// BB_NET_BACKEND=thd or an explicitly selected Majka THD profile.
 bool Enabled();
+// Configure the active local profile before NP initialization. Credentials are never logged.
+bool Configure(std::string_view online_id, std::string_view token, int p2p_port);
 // Once the game is loaded: the account from the launcher (BB_THD_TOKEN, BB_THD_ONLINE_ID).
 void Initialize();
 // Every NP and sceNet import the game has, registered ahead of shadPS4's.
