@@ -546,7 +546,8 @@ bool ProbeThdStun(std::string& detail, u32 timeout_ms) {
 }
 } // namespace
 
-ThdProbeInfo ProbeTheHuntersDream(const std::string& token, u32 timeout_ms) {
+ThdProbeInfo ProbeTheHuntersDream(const std::string& token, const std::string& expected_online_id,
+                                  u32 timeout_ms) {
     ProbePlatformInit();
     ThdProbeInfo info;
     info.game_api = ProbeThdGameApi(timeout_ms);
