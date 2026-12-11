@@ -307,7 +307,8 @@ HttpProbeInfo ProbeWebApi(const std::string& url, u32 timeout_ms) {
 
 
 ShadNetLoginProbeInfo ProbeShadNetLogin(const std::string& host, u16 port, const std::string& npid,
-                                        const std::string& password, u32 timeout_ms) {
+                                        const std::string& password, const std::string& token,
+                                        u32 timeout_ms) {
     ShadNetLoginProbeInfo info;
     if (host.empty() || npid.empty() || password.empty()) {
         info.detail = "NPID or password is empty; account login was not attempted";
@@ -316,7 +317,7 @@ ShadNetLoginProbeInfo ProbeShadNetLogin(const std::string& host, u16 port, const
 
     info.attempted = true;
     ShadNetClient client;
-    client.Start(host, port, npid, password);
+    client.Start(host, port, npid, password, token);
     const auto deadline = std::chrono::steady_clock::now() +
                           std::chrono::milliseconds(timeout_ms);
     while (std::chrono::steady_clock::now() < deadline) {
