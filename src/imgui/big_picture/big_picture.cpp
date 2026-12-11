@@ -255,8 +255,8 @@ static void MajkaStartNetworkTest() {
         majkaNetTestResult =
             "Testing shadNet TCP handshake, WebAPI, UDP matching/STUN and profile credentials...";
     }
-    majkaNetTestThread =
-        std::thread([host = std::move(host), port, udpPortValue, webApiEndpoint, npid, password, token] {
+    majkaNetTestThread = std::thread(
+        [host = std::move(host), port, udpPortValue, webApiEndpoint, npid, password, token] {
             const ShadNet::ProbeInfo probe = ShadNet::ProbeServer(host, port);
             const ShadNet::UdpProbeInfo udp = ShadNet::ProbeShadNetUdp(host, udpPortValue);
             const ShadNet::HttpProbeInfo webApi = ShadNet::ProbeWebApi(webApiEndpoint);
@@ -307,14 +307,14 @@ static void MajkaStartThdTest() {
             return fmt::format("{}: {} — {}", name, passed ? "OK" : "FAILED", detail);
         };
         std::string result =
-            line("THD account identity HTTPS 443 /auth/whoami", probe.authentication.reachable,
+            line("THD account web HTTPS 443 (reachability only)", probe.authentication.reachable,
                  probe.authentication.detail) +
             "\n" + line("Game API HTTPS 20443", probe.game_api.reachable, probe.game_api.detail) +
-            "\n" + line("Session API HTTPS 18671", probe.session_api.reachable,
-                         probe.session_api.detail) +
-            "\n" + line("STUN UDP 3478", probe.stun_reachable, probe.stun_detail) +
-            "\n" + line("THD session token HTTPS 18671 /np/events/poll",
-                        probe.session_authentication.reachable, probe.session_authentication.detail);
+            "\n" +
+            line("Session API HTTPS 18671", probe.session_api.reachable, probe.session_api.detail) +
+            "\n" + line("STUN UDP 3478", probe.stun_reachable, probe.stun_detail) + "\n" +
+            line("THD session token HTTPS 18671 /np/events/poll",
+                 probe.session_authentication.reachable, probe.session_authentication.detail);
         {
             std::lock_guard lock(majkaThdTestMutex);
             majkaThdTestResult = std::move(result);
@@ -652,14 +652,13 @@ static void DrawMajkaNetworkPage() {
     }
     ImGui::Separator();
     ImGui::TextWrapped(
-        "shadNet checks TCP ServerInfo, the configured optional Matching2 UDP port, WebAPI HTTP reachability and, "
-        "when profile NPID/password are present, performs a real account login and confirms the "
-        "bearer-token response. Matching2 UDP is optional and requires Matching2Enabled on the "
-        "server; its port is configured separately from the TCP port. THD checks account identity "
-        "and token ownership through /auth/whoami on HTTPS 443, "
-        "Bloodborne ss.info on HTTPS 20443, session HTTPS 18671, STUN UDP 3478, and the actual "
-        "game-session token through /np/events/poll on HTTPS 18671. The session service check is "
-        "the required gameplay authentication test.");
+        "shadNet checks TCP ServerInfo, the configured optional Matching2 UDP port, WebAPI HTTP "
+        "reachability and, when profile NPID/password are present, performs a real account login "
+        "and confirms the bearer-token response. Matching2 UDP is optional and requires "
+        "Matching2Enabled on the server; its port is configured separately from the TCP port. THD "
+        "checks account web reachability on HTTPS 443, Bloodborne ss.info on HTTPS 20443, session "
+        "HTTPS 18671, STUN UDP 3478, and the selected profile token through /np/events/poll on "
+        "HTTPS 18671. The session service check is the required gameplay authentication test.");
 }
 
 static bool MajkaHasNonWhitespace(const std::string& value) {
