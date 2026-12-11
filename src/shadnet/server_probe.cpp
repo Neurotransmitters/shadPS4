@@ -547,6 +547,7 @@ HttpProbeInfo ProbeThdHttps(const std::string& url, const std::string& path, u32
     HttpProbeInfo info;
     try {
         httplib::Client client(url);
+        BbThd::WindowsTrust::Apply(client, url);
         client.set_connection_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_read_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_write_timeout(std::chrono::milliseconds(timeout_ms));
