@@ -314,10 +314,12 @@ static void MajkaStartThdTest() {
         std::string result =
             line("THD account web HTTPS 443 (reachability only)", probe.authentication.reachable,
                  probe.authentication.detail) +
-            "\n" + line("Game API HTTPS 443 /bb-eu/ss.info", probe.game_api.reachable,
-                         probe.game_api.detail) +
-            "\n" + line("Alternate game API HTTPS 20443", probe.game_api_20443.reachable,
-                         probe.game_api_20443.detail) +
+            "\n" +
+            line("Game API HTTPS 443 /bb-eu/ss.info", probe.game_api.reachable,
+                 probe.game_api.detail) +
+            "\n" +
+            line("Alternate game API HTTPS 20443", probe.game_api_20443.reachable,
+                 probe.game_api_20443.detail) +
             "\n" +
             line("Session API HTTPS 18671", probe.session_api.reachable, probe.session_api.detail) +
             "\n" + line("STUN UDP 3478", probe.stun_reachable, probe.stun_detail) + "\n" +
