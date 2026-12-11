@@ -449,7 +449,7 @@ bool ApplyHostOverride(std::string& scheme, std::string& host, u16& port, bool& 
     const u16 orig_port = port;
     const HostOverrideTarget& target = it->second;
 
-    host = target.host;
+    host = LowerHostOverrideKey(target.host);
 
     // Scheme handling: explicit scheme in JSON wins; otherwise preserve.
     if (!target.scheme.empty()) {
