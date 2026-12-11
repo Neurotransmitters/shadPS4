@@ -5,7 +5,6 @@
 #include "common/elf_info.h"
 #include "common/singleton.h"
 #include "core/emulator_settings.h"
-#include "core/user_settings.h"
 #include "core/libraries/ajm/ajm.h"
 #include "core/libraries/app_content/app_content.h"
 #include "core/libraries/audio/audioin.h"
@@ -103,6 +102,7 @@
 #include "core/libraries/vr_tracker/vr_tracker.h"
 #include "core/libraries/web_browser_dialog/webbrowserdialog.h"
 #include "core/libraries/zlib/zlib_sce.h"
+#include "core/user_settings.h"
 
 #include "core/libraries/kernel/time.h"
 
