@@ -280,6 +280,17 @@ static void MajkaStartNetworkTest() {
     });
 }
 
+static bool MajkaValidTitleId(const std::string& titleId) {
+    if (titleId.size() != 9) return false;
+    for (size_t i = 0; i < 4; ++i) {
+        if (titleId[i] < 'A' || titleId[i] > 'Z') return false;
+    }
+    for (size_t i = 4; i < 9; ++i) {
+        if (titleId[i] < '0' || titleId[i] > '9') return false;
+    }
+    return true;
+}
+
 static std::filesystem::path MajkaOverridesPath() {
     const auto userDir = Common::FS::GetUserPath(Common::FS::PathType::UserDir);
     if (majkaOverridesPerGame) {
@@ -290,6 +301,11 @@ static std::filesystem::path MajkaOverridesPath() {
 
 static void MajkaLoadOverrides() {
     majkaOverrideRows.clear();
+    if (majkaOverridesPerGame && !MajkaValidTitleId(majkaTitleId)) {
+        majkaNetworkMessage = "Invalid title ID. Expected four capital letters followed by five digits.";
+        majkaOverridesLoaded = false;
+        return;
+    }
     const auto path = MajkaOverridesPath();
     std::ifstream in(path);
     if (in.good()) {
@@ -337,6 +353,7 @@ static bool MajkaValidEndpoint(const std::string& value, bool target) {
     if (rest.empty()) return false;
     const auto colon = rest.rfind(':');
     if (colon != std::string::npos) {
+        if (colon == 0) return false;
         const auto portText = rest.substr(colon + 1);
         if (portText.empty() || !std::all_of(portText.begin(), portText.end(),
             [](unsigned char c) { return std::isdigit(c); })) return false;
@@ -349,6 +366,10 @@ static bool MajkaValidEndpoint(const std::string& value, bool target) {
 }
 
 static bool MajkaSaveOverrides() {
+    if (majkaOverridesPerGame && !MajkaValidTitleId(majkaTitleId)) {
+        majkaNetworkMessage = "Invalid title ID. Overrides were not saved.";
+        return false;
+    }
     nlohmann::json root = nlohmann::json::object();
     for (const auto& row : majkaOverrideRows) {
         if (row.match.empty() && row.target.empty()) continue;
@@ -615,9 +636,11 @@ static void DrawMajkaOverridesPage() {
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::Checkbox("##enabled", &row.enabled);
+            if (ImGui::IsItemActivated()) majkaSelectedOverride = i;
             ImGui::TableSetColumnIndex(1);
             ImGui::SetNextItemWidth(-1);
             ImGui::InputText("##match", &row.match);
+            if (ImGui::IsItemActivated()) majkaSelectedOverride = i;
             ImGui::TableSetColumnIndex(2);
             ImGui::SetNextItemWidth(-1);
             ImGui::InputText("##target", &row.target);
