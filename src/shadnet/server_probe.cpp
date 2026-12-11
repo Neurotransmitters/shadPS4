@@ -567,67 +567,14 @@ static bool ThdOnlineIdMatches(const std::string& expected, const std::string& a
                       });
 }
 
-static HttpProbeInfo ProbeThdWhoAmI(const std::string& token,
-                                    const std::string& expected_online_id, u32 timeout_ms) {
-    HttpProbeInfo info;
-    if (token.empty()) {
-        info.detail = "THD token is empty; account identity was not tested";
-        return info;
-    }
-    try {
-        httplib::Client client("https://thehuntersdream.com");
-        client.set_connection_timeout(std::chrono::milliseconds(timeout_ms));
-        client.set_read_timeout(std::chrono::milliseconds(timeout_ms));
-        client.set_write_timeout(std::chrono::milliseconds(timeout_ms));
-        client.set_keep_alive(false);
-        client.set_follow_location(false);
-        const nlohmann::json body = {{"Token", token}};
-        const auto response = client.Post("/auth/whoami", body.dump(), "application/json");
-        if (!response) {
-            info.detail = "THD /auth/whoami request failed: " + httplib::to_string(response.error());
-            return info;
-        }
-        info.status = response->status;
-        const auto json = nlohmann::json::parse(response->body, nullptr, false);
-        if (response->status < 200 || response->status >= 300) {
-            const std::string reason =
-                json.is_object() ? json.value("Message", std::string{}) : std::string{};
-            info.detail = "THD /auth/whoami returned HTTP " + std::to_string(response->status) +
-                          (reason.empty() ? std::string{} : ": " + reason);
-            return info;
-        }
-        if (!json.is_object() || !json.contains("ResKind") ||
-            !json["ResKind"].is_number_integer() || json["ResKind"].get<int>() != 0) {
-            const std::string reason =
-                json.is_object() ? json.value("Message", std::string{}) : std::string{};
-            info.detail = "THD account identity was rejected" +
-                          (reason.empty() ? std::string{} : ": " + reason);
-            return info;
-        }
-        const std::string online_id = json.value("OnlineId", std::string{});
-        const std::string expected = NormalizeThdOnlineId(expected_online_id);
-        if (online_id.empty()) {
-            info.detail = "THD accepted the request but returned no Online ID";
-        } else if (!ThdOnlineIdMatches(expected, online_id)) {
-            info.detail = "Token belongs to " + online_id + ", but the profile specifies " + expected;
-        } else {
-            info.reachable = true;
-            info.detail = "THD token accepted for Online ID " + online_id;
-        }
-    } catch (const std::exception& e) {
-        info.detail = std::string("THD account identity probe failed: ") + e.what();
-    }
-    return info;
-}
-
 ThdProbeInfo ProbeTheHuntersDream(const std::string& token, const std::string& expected_online_id,
                                   u32 timeout_ms) {
     ProbePlatformInit();
     ThdProbeInfo info;
     info.game_api = ProbeThdGameApi(timeout_ms);
+    info.authentication = ProbeThdHttps("https://thehuntersdream.com", "/", timeout_ms);
     info.session_api = ProbeThdHttps("https://thehuntersdream.com:18671", "/", timeout_ms);
     info.stun_reachable = ProbeThdStun(info.stun_detail, timeout_ms);
-    info.authentication = ProbeThdWhoAmI(token, expected_online_id, timeout_ms);
 
     const std::string online_id = NormalizeThdOnlineId(expected_online_id);
     if (token.empty() || online_id.empty()) {
