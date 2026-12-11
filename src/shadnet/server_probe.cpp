@@ -5,6 +5,7 @@
 #include <array>
 #include <cctype>
 #include <chrono>
+#include <cstdint>
 #include <cstring>
 #include <mutex>
 #include <random>
@@ -390,7 +391,7 @@ std::string DecodeBase64(std::string_view input) {
         values[static_cast<unsigned char>(alphabet[i])] = static_cast<int>(i);
 
     std::string output;
-    int value = 0;
+    std::uint32_t value = 0;
     int bits = -8;
     for (const unsigned char c : input) {
         if (c == '=')
@@ -400,7 +401,7 @@ std::string DecodeBase64(std::string_view input) {
         const int digit = values[c];
         if (digit < 0)
             return {};
-        value = (value << 6) | digit;
+        value = (value << 6) | static_cast<std::uint32_t>(digit);
         bits += 6;
         if (bits >= 0) {
             output.push_back(static_cast<char>((value >> bits) & 0xFF));
