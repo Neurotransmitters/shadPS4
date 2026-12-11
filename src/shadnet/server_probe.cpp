@@ -496,7 +496,8 @@ ThdProbeInfo ProbeTheHuntersDream(const std::string& token, u32 timeout_ms) {
         }
         info.authentication.status = response->status;
         const auto json = nlohmann::json::parse(response->body, nullptr, false);
-        if (!json.is_object() || !json.contains("ResKind") || !json["ResKind"].is_number_integer()) {
+        if (!json.is_object() || !json.contains("ResKind") ||
+            !json["ResKind"].is_number_integer()) {
             info.authentication.detail = "THD replied without a valid account status";
             return info;
         }
@@ -507,8 +508,8 @@ ThdProbeInfo ProbeTheHuntersDream(const std::string& token, u32 timeout_ms) {
             return info;
         }
         const std::string online_id = json.value("OnlineId", std::string{});
-        info.authentication.reachable = !online_id.empty() && response->status >= 200 &&
-                                         response->status < 300;
+        info.authentication.reachable =
+            !online_id.empty() && response->status >= 200 && response->status < 300;
         info.authentication.detail = info.authentication.reachable
                                          ? "THD token accepted for " + online_id
                                          : "THD returned success without an Online ID";
