@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cctype>
 #include <condition_variable>
 #include <cstdarg>
 #include <cstdio>
@@ -300,19 +301,48 @@ bool NpGet(const std::string& path, Json& out, std::string& error, int timeout_m
     return ParseReply("GET " + path, Perform(Cfg().np_base, path, nullptr, timeout_ms), out, error);
 }
 
-void AddGameHeaders(std::vector<std::pair<std::string, std::string>>& headers) {
+void AddGameHeaders(std::vector<std::pair<std::string, std::string>>& headers,
+                   std::string_view host, std::uint16_t port) {
+    // Never send a THD account token to unrelated sceHttp destinations (for example, a
+    // redirect to a CDN). The game-server endpoint is the THD account host on port 20443.
+    const std::string thd_host = HostOf(Cfg().auth_base);
+    if (port != 20443 || host.size() != thd_host.size() ||
+        !std::equal(host.begin(), host.end(), thd_host.begin(), [](char a, char b) {
+            return std::tolower(static_cast<unsigned char>(a)) ==
+                   std::tolower(static_cast<unsigned char>(b));
+        })) {
+        return;
+    }
+
+    const auto replace_header = [&headers](const std::string& name, const std::string& value) {
+        headers.erase(std::remove_if(headers.begin(), headers.end(), [&](const auto& header) {
+                          if (header.first.size() != name.size())
+                              return false;
+                          return std::equal(header.first.begin(), header.first.end(), name.begin(),
+                                            [](char a, char b) {
+                                                return std::tolower(static_cast<unsigned char>(a)) ==
+                                                       std::tolower(static_cast<unsigned char>(b));
+                                            });
+                      }),
+                      headers.end());
+        headers.emplace_back(name, value);
+    };
+
     // The game's own traffic carries the token too, so the server's game sessions map to the
     // account, and the ruleset, so its messages and bloodstains stay among the same rules.
     if (const std::string token = AccountToken(); !token.empty()) {
-        headers.emplace_back("X-BB-Token", token);
+        replace_header("X-BB-Token", token);
     }
-    headers.emplace_back("X-BBHost-Ruleset", Cfg().ruleset);
+    replace_header("X-BBHost-Ruleset", Cfg().ruleset);
+
     for (auto& [name, value] : headers) {
         if (name.size() == 10 &&
             std::equal(name.begin(), name.end(), "user-agent", [](char a, char b) {
                 return std::tolower(static_cast<unsigned char>(a)) == b;
             })) {
-            value += " " + Cfg().client;
+            const std::string suffix = " " + Cfg().client;
+            if (value.find(suffix) == std::string::npos)
+                value += suffix;
             break;
         }
     }
