@@ -44,9 +44,9 @@ struct ShadNetLoginProbeInfo {
     std::string detail;
 };
 
-ShadNetLoginProbeInfo ProbeShadNetLogin(const std::string& host, u16 port,
-                                        const std::string& npid, const std::string& password,
-                                        const std::string& token = {}, u32 timeout_ms = 20000);
+ShadNetLoginProbeInfo ProbeShadNetLogin(const std::string& host, u16 port, const std::string& npid,
+                                        const std::string& password, const std::string& token = {},
+                                        u32 timeout_ms = 20000);
 
 struct ThdProbeInfo {
     HttpProbeInfo game_api;
