@@ -206,8 +206,14 @@ static void MajkaStartNetworkTest() {
     std::string endpoint = EmulatorSettings.GetShadNetServer();
     const std::string webApiEndpoint = EmulatorSettings.GetShadNetWebApiServer();
     const User* selectedUser = UserManagement.GetUserByID(majkaSelectedUser);
-    const std::string npid = selectedUser ? selectedUser->shadnet_npid : std::string{};
-    const std::string password = selectedUser ? selectedUser->shadnet_password : std::string{};
+    const std::string npid = selectedUser && MajkaHasNonWhitespace(selectedUser->shadnet_npid)
+                                 ? selectedUser->shadnet_npid
+                                 : std::string{};
+    const std::string password =
+        selectedUser && MajkaHasNonWhitespace(selectedUser->shadnet_password)
+            ? selectedUser->shadnet_password
+            : std::string{};
+    const std::string token = selectedUser ? selectedUser->shadnet_token : std::string{};
     std::string host = endpoint;
     u16 port = 31313;
     const auto colon = endpoint.rfind(':');
@@ -246,12 +252,12 @@ static void MajkaStartNetworkTest() {
             "Testing shadNet TCP handshake, WebAPI HTTP listener and profile account login...";
     }
     majkaNetTestThread =
-        std::thread([host = std::move(host), port, webApiEndpoint, npid, password] {
+        std::thread([host = std::move(host), port, webApiEndpoint, npid, password, token] {
             const ShadNet::ProbeInfo probe = ShadNet::ProbeServer(host, port);
             const ShadNet::HttpProbeInfo webApi = ShadNet::ProbeWebApi(webApiEndpoint);
             ShadNet::ShadNetLoginProbeInfo login;
             if (probe.result == ShadNet::ProbeResult::Ok)
-                login = ShadNet::ProbeShadNetLogin(host, port, npid, password);
+                login = ShadNet::ProbeShadNetLogin(host, port, npid, password, token);
             else
                 login.detail = "Skipped because the ServerInfo handshake failed";
 
