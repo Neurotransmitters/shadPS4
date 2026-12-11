@@ -5,6 +5,7 @@
 
 #include <string>
 #include "common/types.h"
+#include "shadnet/client.h"
 
 namespace ShadNet {
 
@@ -52,6 +53,7 @@ struct ThdProbeInfo {
     HttpProbeInfo game_api;
     HttpProbeInfo session_api;
     HttpProbeInfo authentication;
+    HttpProbeInfo session_authentication;
     bool stun_reachable = false;
     std::string stun_detail;
 };
