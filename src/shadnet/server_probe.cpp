@@ -323,7 +323,7 @@ UdpProbeInfo ProbeShadNetUdp(const std::string& host, u16 port, u32 timeout_ms) 
         return info;
     }
     info.reachable = true;
-    info.detail = fmt::format("Matching/STUN UDP response received on port {}", port);
+    info.detail = "Matching/STUN UDP response received on port " + std::to_string(port);
     return info;
 }
 
