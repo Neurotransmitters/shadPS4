@@ -277,6 +277,7 @@ HttpProbeInfo ProbeLocalUdpPort(u16 port) {
 }
 
 HttpProbeInfo ProbeWebApi(const std::string& url, u32 timeout_ms) {
+    ProbePlatformInit();
     HttpProbeInfo info;
     if (url.empty()) {
         info.detail = "WebAPI URL is empty";
@@ -334,6 +335,7 @@ std::string DecodeBase64(std::string_view input) {
 }
 
 HttpProbeInfo ProbeThdGameApi(u32 timeout_ms) {
+    ProbePlatformInit();
     HttpProbeInfo info;
     try {
         httplib::Client client("https://thehuntersdream.com:20443");
@@ -366,6 +368,7 @@ HttpProbeInfo ProbeThdGameApi(u32 timeout_ms) {
 }
 
 HttpProbeInfo ProbeThdHttps(const std::string& url, const std::string& path, u32 timeout_ms) {
+    ProbePlatformInit();
     HttpProbeInfo info;
     try {
         httplib::Client client(url);
@@ -467,6 +470,7 @@ bool ProbeThdStun(std::string& detail, u32 timeout_ms) {
 } // namespace
 
 ThdProbeInfo ProbeTheHuntersDream(const std::string& token, u32 timeout_ms) {
+    ProbePlatformInit();
     ThdProbeInfo info;
     info.game_api = ProbeThdGameApi(timeout_ms);
     info.session_api = ProbeThdHttps("https://thehuntersdream.com:18671", "/", timeout_ms);
