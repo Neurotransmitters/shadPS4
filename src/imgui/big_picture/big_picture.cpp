@@ -654,8 +654,9 @@ static void DrawMajkaNetworkPage() {
     ImGui::TextWrapped(
         "shadNet checks TCP ServerInfo, the configured optional Matching2 UDP port, WebAPI HTTP reachability and, "
         "when profile NPID/password are present, performs a real account login and confirms the "
-        "bearer-token response. THD "
-        "checks THD account identity and token ownership through /auth/whoami on HTTPS 443, "
+        "bearer-token response. Matching2 UDP is optional and requires Matching2Enabled on the "
+        "server; its port is configured separately from the TCP port. THD checks account identity "
+        "and token ownership through /auth/whoami on HTTPS 443, "
         "Bloodborne ss.info on HTTPS 20443, session HTTPS 18671, STUN UDP 3478, and the actual "
         "game-session token through /np/events/poll on HTTPS 18671. The session service check is "
         "the required gameplay authentication test.");
