@@ -309,7 +309,6 @@ static void MajkaStartThdTest() {
     });
 }
 
-
 static void MajkaStartP2PTest() {
     if (majkaP2PTestState.load() == 1)
         return;
@@ -719,9 +718,8 @@ static void DrawMajkaProfilesPage() {
                                           !MajkaHasNonWhitespace(user->shadnet_password))) {
                 majkaNetworkMessage =
                     "Cannot enable shadNet for this profile: enter both NPID and password.";
-            } else if (user->thd_enabled &&
-                       (!MajkaHasNonWhitespace(user->thd_online_id) ||
-                        !MajkaHasNonWhitespace(user->thd_token))) {
+            } else if (user->thd_enabled && (!MajkaHasNonWhitespace(user->thd_online_id) ||
+                                             !MajkaHasNonWhitespace(user->thd_token))) {
                 majkaNetworkMessage =
                     "Cannot enable THD for this profile: enter both Online ID and token.";
             } else {
@@ -738,7 +736,8 @@ static void DrawMajkaProfilesPage() {
                                      [](unsigned char c) { return std::isspace(c); });
                 const auto thdLast =
                     std::find_if_not(user->thd_online_id.rbegin(), user->thd_online_id.rend(),
-                                     [](unsigned char c) { return std::isspace(c); }).base();
+                                     [](unsigned char c) { return std::isspace(c); })
+                        .base();
                 user->thd_online_id =
                     thdFirst < thdLast ? std::string(thdFirst, thdLast) : std::string{};
                 if (user->thd_online_id.size() > 16)
