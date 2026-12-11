@@ -1513,7 +1513,7 @@ if (WIN32)
     configure_file(${CMAKE_CURRENT_SOURCE_DIR}/src/dist/MAJKA_PORTABLE_README.txt
                    ${CMAKE_CURRENT_BINARY_DIR}/MAJKA_PORTABLE_README.txt COPYONLY)
 
-    target_link_libraries(shadps4 PRIVATE mincore wepoll wbemuuid)
+    target_link_libraries(shadps4 PRIVATE mincore wepoll wbemuuid crypt32)
 
     if (MSVC)
         # MSVC likes putting opinions on what people can use, disable:
