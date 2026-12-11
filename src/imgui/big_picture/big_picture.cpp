@@ -256,9 +256,8 @@ static void MajkaStartNetworkTest() {
     majkaNetTestThread =
         std::thread([host = std::move(host), port, webApiEndpoint, npid, password, token] {
             const ShadNet::ProbeInfo probe = ShadNet::ProbeServer(host, port);
-            const ShadNet::UdpProbeInfo matching2 = ShadNet::ProbeShadNetUdp(host);
-            const ShadNet::HttpProbeInfo webApi = ShadNet::ProbeWebApi(webApiEndpoint);
             const ShadNet::UdpProbeInfo udp = ShadNet::ProbeShadNetUdp(host, 31314);
+            const ShadNet::HttpProbeInfo webApi = ShadNet::ProbeWebApi(webApiEndpoint);
             ShadNet::ShadNetLoginProbeInfo login;
             if (probe.result == ShadNet::ProbeResult::Ok)
                 login = ShadNet::ProbeShadNetLogin(host, port, npid, password, token);
@@ -306,7 +305,7 @@ static void MajkaStartThdTest() {
             return fmt::format("{}: {} — {}", name, passed ? "OK" : "FAILED", detail);
         };
         std::string result =
-            line("THD account web HTTPS 443 (reachability only)", probe.authentication.reachable,
+            line("THD account identity HTTPS 443 /auth/whoami", probe.authentication.reachable,
                  probe.authentication.detail) +
             "\n" + line("Game API HTTPS 20443", probe.game_api.reachable, probe.game_api.detail) +
             "\n" + line("Session API HTTPS 18671", probe.session_api.reachable,
@@ -647,10 +646,10 @@ static void DrawMajkaNetworkPage() {
         "shadNet checks TCP ServerInfo, optional Matching2 UDP 31314, WebAPI HTTP reachability and, "
         "when profile NPID/password are present, performs a real account login and confirms the "
         "bearer-token response. THD "
-        "checks THD account web HTTPS 443 (reachability only), Bloodborne ss.info HTTPS 20443, "
-        "session HTTPS 18671, STUN UDP 3478 and the selected profile token through the game's "
-        "authenticated /np/events/poll request on HTTPS 18671. The session service check is the "
-        "required gameplay authentication test.");
+        "checks THD account identity and token ownership through /auth/whoami on HTTPS 443, "
+        "Bloodborne ss.info on HTTPS 20443, session HTTPS 18671, STUN UDP 3478, and the actual "
+        "game-session token through /np/events/poll on HTTPS 18671. The session service check is "
+        "the required gameplay authentication test.");
 }
 
 static bool MajkaHasNonWhitespace(const std::string& value) {
