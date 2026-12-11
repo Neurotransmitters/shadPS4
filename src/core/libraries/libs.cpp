@@ -289,8 +289,7 @@ void InitHLELibs(HleModuleRegistry& hle_modules) {
     if (thd_profile && thd_profile->thd_enabled &&
         !BbThd::Configure(thd_profile->thd_online_id, thd_profile->thd_token,
                           EmulatorSettings.GetP2PPort())) {
-        LOG_WARNING(Lib_Kernel,
-                    "THD is enabled for user_id={} but its Online ID or token is empty",
+        LOG_WARNING(Lib_Kernel, "THD is enabled for user_id={} but its Online ID or token is empty",
                     thd_profile->user_id);
     }
 
