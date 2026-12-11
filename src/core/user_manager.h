@@ -40,8 +40,9 @@ struct Users {
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(User, user_id, user_color, user_name, player_index,
                                                 ime_input_languages, ime_last_keyboard,
                                                 shadnet_npid, shadnet_password, shadnet_token,
-                                                shadnet_email, shadnet_enabled, thd_enabled, thd_online_id, thd_token, np_country,
-                                                np_language, np_age, np_date_of_birth)
+                                                shadnet_email, shadnet_enabled, thd_enabled,
+                                                thd_online_id, thd_token, np_country, np_language,
+                                                np_age, np_date_of_birth)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Users, user, commit_hash)
 
 using LoggedInUsers = std::array<User*, 4>;
