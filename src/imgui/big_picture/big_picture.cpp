@@ -272,12 +272,12 @@ static void MajkaStartNetworkTest() {
                 fmt::format("\nshadNet account login: {}.", login.detail);
             if (probe.result != ShadNet::ProbeResult::Ok)
                 result += "\nAccount login skipped because the TCP ServerInfo handshake failed.";
-        {
-            std::lock_guard lock(majkaNetTestMutex);
-            majkaNetTestResult = std::move(result);
-        }
-        majkaNetTestState.store(ok ? 2 : -1);
-    });
+            {
+                std::lock_guard lock(majkaNetTestMutex);
+                majkaNetTestResult = std::move(result);
+            }
+            majkaNetTestState.store(ok ? 2 : -1);
+        });
 }
 
 static void MajkaStartThdTest() {
