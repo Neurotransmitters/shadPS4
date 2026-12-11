@@ -308,10 +308,10 @@ static void MajkaLoadOverrides() {
     } else if (majkaOverridesPerGame && majkaTitleId == "CUSA03173") {
         // Bloodborne defaults: all four THD routes are enabled from the first run.
         majkaOverrideRows = {
-            {"https://ss4.scej-network.jp:20443", "https://thehuntersdream.com:20443", true},
-            {"ss4.scej-network.jp", "https://thehuntersdream.com:20443", true},
-            {"bb-playlog-test.s3.amazonaws.com", "https://thehuntersdream.com:20443", true},
-            {"bb-playlog-prod.s3.amazonaws.com", "https://thehuntersdream.com:20443", true},
+            {"https://ss4.scej-network.jp:20443", "https://thehuntersdream.com", true},
+            {"ss4.scej-network.jp", "https://thehuntersdream.com", true},
+            {"bb-playlog-test.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
+            {"bb-playlog-prod.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
         };
     }
     majkaOverridesLoaded = true;
@@ -524,7 +524,24 @@ static void DrawMajkaProfilesPage() {
         ImGui::Text("shadNet Password");
         ImGui::SetNextItemWidth(-1);
         InputTextString("##majka_password", &user->shadnet_password, ImGuiInputTextFlags_Password);
-        ImGui::Checkbox("Enable shadNet for this profile", &user->shadnet_enabled);
+        if (ImGui::Checkbox("Enable shadNet for this profile", &user->shadnet_enabled) &&
+            user->shadnet_enabled) {
+            user->thd_enabled = false;
+        }
+        ImGui::Separator();
+        ImGui::Text("The Hunter's Dream Account");
+        if (ImGui::Checkbox("Enable THD for this profile", &user->thd_enabled) &&
+            user->thd_enabled) {
+            user->shadnet_enabled = false;
+        }
+        ImGui::Text("THD Online ID");
+        ImGui::SetNextItemWidth(-1);
+        InputTextString("##majka_thd_online_id", &user->thd_online_id);
+        ImGui::Text("THD Token");
+        ImGui::SetNextItemWidth(-1);
+        InputTextString("##majka_thd_token", &user->thd_token, ImGuiInputTextFlags_Password);
+        ImGui::TextDisabled("THD credentials are separate from the shadNet NPID and password.");
+        ImGui::TextDisabled("The THD token is stored in this local user profile.");
         ImGui::TextDisabled("Authentication server: %s",
                             EmulatorSettings.GetShadNetServer().c_str());
         ImGui::TextDisabled("Web API server: %s",
@@ -534,6 +551,11 @@ static void DrawMajkaProfilesPage() {
                                           !MajkaHasNonWhitespace(user->shadnet_password))) {
                 majkaNetworkMessage =
                     "Cannot enable shadNet for this profile: enter both NPID and password.";
+            } else if (user->thd_enabled &&
+                       (!MajkaHasNonWhitespace(user->thd_online_id) ||
+                        !MajkaHasNonWhitespace(user->thd_token))) {
+                majkaNetworkMessage =
+                    "Cannot enable THD for this profile: enter both Online ID and token.";
             } else {
                 const auto first =
                     std::find_if_not(user->shadnet_npid.begin(), user->shadnet_npid.end(),
@@ -543,11 +565,25 @@ static void DrawMajkaProfilesPage() {
                                      [](unsigned char c) { return std::isspace(c); })
                         .base();
                 user->shadnet_npid = first < last ? std::string(first, last) : std::string{};
+                const auto thdFirst =
+                    std::find_if_not(user->thd_online_id.begin(), user->thd_online_id.end(),
+                                     [](unsigned char c) { return std::isspace(c); });
+                const auto thdLast =
+                    std::find_if_not(user->thd_online_id.rbegin(), user->thd_online_id.rend(),
+                                     [](unsigned char c) { return std::isspace(c); }).base();
+                user->thd_online_id =
+                    thdFirst < thdLast ? std::string(thdFirst, thdLast) : std::string{};
+                if (user->thd_online_id.size() > 16)
+                    user->thd_online_id.resize(16);
                 manager.Save();
-                majkaNetworkMessage = user->shadnet_enabled
-                                          ? "shadNet credentials saved for this profile. "
-                                            "Account login occurs when the emulator starts shadNet."
-                                          : "Profile saved locally.";
+                majkaNetworkMessage =
+                    user->thd_enabled
+                        ? "THD credentials saved for this profile. THD initializes when the local "
+                          "user signs in."
+                        : (user->shadnet_enabled
+                               ? "shadNet credentials saved for this profile. Account login occurs "
+                                 "when the emulator starts shadNet."
+                               : "Profile saved locally.");
             }
         }
         ImGui::SameLine();
@@ -722,10 +758,10 @@ static void DrawMajkaOverridesPage() {
         majkaTitleId = "CUSA03173";
         majkaOverridesPerGame = true;
         majkaOverrideRows = {
-            {"https://ss4.scej-network.jp:20443", "https://thehuntersdream.com:20443", true},
-            {"ss4.scej-network.jp", "https://thehuntersdream.com:20443", true},
-            {"bb-playlog-test.s3.amazonaws.com", "https://thehuntersdream.com:20443", true},
-            {"bb-playlog-prod.s3.amazonaws.com", "https://thehuntersdream.com:20443", true},
+            {"https://ss4.scej-network.jp:20443", "https://thehuntersdream.com", true},
+            {"ss4.scej-network.jp", "https://thehuntersdream.com", true},
+            {"bb-playlog-test.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
+            {"bb-playlog-prod.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
         };
     }
     if (ImGui::Button("Save Host Overrides"))
