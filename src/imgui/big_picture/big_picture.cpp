@@ -216,6 +216,8 @@ static void MajkaStartNetworkTest() {
             ? selectedUser->shadnet_password
             : std::string{};
     const std::string token = selectedUser ? selectedUser->shadnet_token : std::string{};
+    const u16 udpPortValue = static_cast<u16>(
+        std::clamp(EmulatorSettings.GetShadNetMatchingUdpPort(), 1, 65535));
     std::string host = endpoint;
     u16 port = 31313;
     const auto colon = endpoint.rfind(':');
@@ -254,9 +256,9 @@ static void MajkaStartNetworkTest() {
             "Testing shadNet TCP handshake, WebAPI, UDP matching/STUN and profile credentials...";
     }
     majkaNetTestThread =
-        std::thread([host = std::move(host), port, webApiEndpoint, npid, password, token] {
+        std::thread([host = std::move(host), port, udpPortValue, webApiEndpoint, npid, password, token] {
             const ShadNet::ProbeInfo probe = ShadNet::ProbeServer(host, port);
-            const ShadNet::UdpProbeInfo udp = ShadNet::ProbeShadNetUdp(host, 31314);
+            const ShadNet::UdpProbeInfo udp = ShadNet::ProbeShadNetUdp(host, udpPortValue);
             const ShadNet::HttpProbeInfo webApi = ShadNet::ProbeWebApi(webApiEndpoint);
             ShadNet::ShadNetLoginProbeInfo login;
             if (probe.result == ShadNet::ProbeResult::Ok)
@@ -579,6 +581,7 @@ static void DrawMajkaNetworkPage() {
     static std::array<char, 256> server{};
     static std::array<char, 256> webApi{};
     static int p2pPort = 3658;
+    static int matchingUdpPort = 31314;
     static bool fieldsLoaded = false;
     if (!fieldsLoaded) {
         const auto a = EmulatorSettings.GetShadNetServer();
@@ -586,6 +589,7 @@ static void DrawMajkaNetworkPage() {
         std::snprintf(server.data(), server.size(), "%s", a.c_str());
         std::snprintf(webApi.data(), webApi.size(), "%s", b.c_str());
         p2pPort = EmulatorSettings.GetP2PPort();
+        matchingUdpPort = EmulatorSettings.GetShadNetMatchingUdpPort();
         fieldsLoaded = true;
     }
     ImGui::Separator();
@@ -595,13 +599,18 @@ static void DrawMajkaNetworkPage() {
     ImGui::Text("Web API Server");
     ImGui::SetNextItemWidth(-1);
     ImGui::InputText("##majka_webapi_server", webApi.data(), webApi.size());
-    ImGui::Text("P2P Port");
+    ImGui::Text("shadNet Matching2 UDP Port");
+    ImGui::SetNextItemWidth(180.0f * uiScale);
+    ImGui::InputInt("##majka_matching_udp_port", &matchingUdpPort);
+    matchingUdpPort = std::clamp(matchingUdpPort, 1, 65535);
+    ImGui::Text("Local P2P Port");
     ImGui::SetNextItemWidth(180.0f * uiScale);
     ImGui::InputInt("##majka_p2p_port", &p2pPort);
     p2pPort = std::clamp(p2pPort, 0, 65535);
     if (ImGui::Button("Save Network Settings")) {
         EmulatorSettings.SetShadNetServer(server.data());
         EmulatorSettings.SetShadNetWebApiServer(webApi.data());
+        EmulatorSettings.SetShadNetMatchingUdpPort(matchingUdpPort);
         EmulatorSettings.SetP2PPort(p2pPort);
         EmulatorSettings.Save();
         majkaNetworkMessage = "Network settings saved.";
@@ -643,7 +652,7 @@ static void DrawMajkaNetworkPage() {
     }
     ImGui::Separator();
     ImGui::TextWrapped(
-        "shadNet checks TCP ServerInfo, optional Matching2 UDP 31314, WebAPI HTTP reachability and, "
+        "shadNet checks TCP ServerInfo, the configured optional Matching2 UDP port, WebAPI HTTP reachability and, "
         "when profile NPID/password are present, performs a real account login and confirms the "
         "bearer-token response. THD "
         "checks THD account identity and token ownership through /auth/whoami on HTTPS 443, "
