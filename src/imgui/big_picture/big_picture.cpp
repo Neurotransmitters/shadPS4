@@ -256,6 +256,7 @@ static void MajkaStartNetworkTest() {
     majkaNetTestThread =
         std::thread([host = std::move(host), port, webApiEndpoint, npid, password, token] {
             const ShadNet::ProbeInfo probe = ShadNet::ProbeServer(host, port);
+            const ShadNet::UdpProbeInfo matching2 = ShadNet::ProbeShadNetUdp(host);
             const ShadNet::HttpProbeInfo webApi = ShadNet::ProbeWebApi(webApiEndpoint);
             const ShadNet::UdpProbeInfo udp = ShadNet::ProbeShadNetUdp(host, 31314);
             ShadNet::ShadNetLoginProbeInfo login;
@@ -633,8 +634,9 @@ static void DrawMajkaNetworkPage() {
     }
     ImGui::Separator();
     ImGui::TextWrapped(
-        "shadNet checks TCP ServerInfo, WebAPI HTTP reachability and, when profile NPID/password "
-        "are present, performs a real account login and confirms the bearer-token response. THD "
+        "shadNet checks TCP ServerInfo, optional Matching2 UDP 31314, WebAPI HTTP reachability and, "
+        "when profile NPID/password are present, performs a real account login and confirms the "
+        "bearer-token response. THD "
         "checks THD account web HTTPS 443 (reachability only), Bloodborne ss.info HTTPS 20443, "
         "session HTTPS 18671, STUN UDP 3478 and the selected profile token through the game's "
         "authenticated /np/events/poll request on HTTPS 18671. The session service check is the "
