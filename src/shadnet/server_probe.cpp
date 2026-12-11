@@ -18,8 +18,8 @@
 #include <httplib.h>
 #include <nlohmann/json.hpp>
 #include "common/logging/log.h"
-#include "shadnet/client.h"
 #include "core/libraries/np/thd/windows_trust.h" // socket platform typedefs + protocol constants
+#include "shadnet/client.h"
 #include "shadnet/server_probe.h"
 
 #ifdef _WIN32
