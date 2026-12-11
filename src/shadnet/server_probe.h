@@ -35,6 +35,7 @@ struct HttpProbeInfo {
 };
 
 HttpProbeInfo ProbeWebApi(const std::string& url, u32 timeout_ms = SHAD_PROBE_TIMEOUT_MS);
+HttpProbeInfo ProbeLocalUdpPort(u16 port);
 
 struct ThdProbeInfo {
     HttpProbeInfo game_api;
