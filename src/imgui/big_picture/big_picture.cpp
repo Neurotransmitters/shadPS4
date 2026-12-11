@@ -251,12 +251,13 @@ static void MajkaStartNetworkTest() {
     {
         std::lock_guard lock(majkaNetTestMutex);
         majkaNetTestResult =
-            "Testing shadNet TCP handshake, WebAPI HTTP listener and profile account login...";
+            "Testing shadNet TCP handshake, WebAPI, UDP matching/STUN and profile credentials...";
     }
     majkaNetTestThread =
         std::thread([host = std::move(host), port, webApiEndpoint, npid, password, token] {
             const ShadNet::ProbeInfo probe = ShadNet::ProbeServer(host, port);
             const ShadNet::HttpProbeInfo webApi = ShadNet::ProbeWebApi(webApiEndpoint);
+            const ShadNet::UdpProbeInfo udp = ShadNet::ProbeShadNetUdp(host, 31314);
             ShadNet::ShadNetLoginProbeInfo login;
             if (probe.result == ShadNet::ProbeResult::Ok)
                 login = ShadNet::ProbeShadNetLogin(host, port, npid, password, token);
@@ -264,11 +265,12 @@ static void MajkaStartNetworkTest() {
                 login.detail = "Skipped because the ServerInfo handshake failed";
 
             const bool handshakeOk = probe.result == ShadNet::ProbeResult::Ok;
-            const bool loginOk = login.attempted && login.authenticated;
+            const bool loginOk = login.attempted && login.credentials_valid;
             const bool ok = handshakeOk && webApi.reachable && loginOk;
             std::string result =
                 fmt::format("shadNet TCP ServerInfo {}:{}: {}.", host, port, probe.detail) +
                 fmt::format("\nshadNet WebAPI {}: {}.", webApiEndpoint, webApi.detail) +
+                fmt::format("\nshadNet Matching/STUN UDP 31314: {}.", udp.detail) +
                 fmt::format("\nshadNet account login: {}.", login.detail);
             if (probe.result != ShadNet::ProbeResult::Ok)
                 result += "\nAccount login skipped because the TCP ServerInfo handshake failed.";
