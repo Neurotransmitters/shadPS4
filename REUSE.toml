@@ -15,6 +15,7 @@ path = [
     "documents/Screenshots/*",
     "documents/Screenshots/Linux/*",
     "documents/Screenshots/Windows/*",
+    "docs/MAJKA_GUI_SPEC.md",
     "flake.lock",
     "scripts/ps4_names.txt",
     "src/dist/MacOSBundleInfo.plist.in",
