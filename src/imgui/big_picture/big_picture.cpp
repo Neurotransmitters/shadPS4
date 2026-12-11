@@ -1104,6 +1104,11 @@ void GetGameIconInfo(std::vector<IconInfo>& icons) {
 }
 
 void Launch(char* executableName, bool sameProcess) {
+    const bool hadPerGameOverrides = std::filesystem::exists(MajkaOverridesPath());
+    MajkaLoadOverrides();
+    if (!hadPerGameOverrides && !majkaOverrideRows.empty())
+        MajkaSaveOverrides();
+
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         LOG_ERROR(ImGui, "SDL_INIT_VIDEO Error: {}", SDL_GetError());
         SDL_Quit();
