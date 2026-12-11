@@ -436,7 +436,7 @@ static void MajkaLoadOverrides() {
         // Bloodborne defaults: all four THD routes are enabled from the first run.
         majkaOverrideRows = {
             {"https://ss4.scej-network.jp:20443", "https://thehuntersdream.com", true},
-            {"ss4.scej-network.jp", "https://thehuntersdream.com", true},
+            {"*.scej-network.jp", "https://thehuntersdream.com", true},
             {"bb-playlog-test.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
             {"bb-playlog-prod.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
         };
@@ -446,12 +446,17 @@ static void MajkaLoadOverrides() {
     // Custom destinations are deliberately left untouched.
     bool migratedThdDefaults = false;
     if (majkaOverridesPerGame && majkaTitleId == "CUSA03173") {
+        const bool hasWildcardRule =
+            std::any_of(majkaOverrideRows.begin(), majkaOverrideRows.end(),
+                        [](const auto& row) { return row.match == "*.scej-network.jp"; });
         for (auto& row : majkaOverrideRows) {
             if (row.target != "https://thehuntersdream.com:20443")
                 continue;
             if (row.match == "https://ss4.scej-network.jp:20443" ||
                 row.match == "ss4.scej-network.jp") {
                 row.target = "https://thehuntersdream.com";
+                if (row.match == "ss4.scej-network.jp" && !hasWildcardRule)
+                    row.match = "*.scej-network.jp";
                 migratedThdDefaults = true;
             } else if (row.match == "bb-playlog-test.s3.amazonaws.com" ||
                        row.match == "bb-playlog-prod.s3.amazonaws.com") {
@@ -933,7 +938,7 @@ static void DrawMajkaOverridesPage() {
         majkaOverridesPerGame = true;
         majkaOverrideRows = {
             {"https://ss4.scej-network.jp:20443", "https://thehuntersdream.com", true},
-            {"ss4.scej-network.jp", "https://thehuntersdream.com", true},
+            {"*.scej-network.jp", "https://thehuntersdream.com", true},
             {"bb-playlog-test.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
             {"bb-playlog-prod.s3.amazonaws.com", "https://thehuntersdream.com:18671", true},
         };
