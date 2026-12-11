@@ -6,7 +6,6 @@
 #include <atomic>
 #include <bit>
 #include <cctype>
-#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -34,11 +33,7 @@
 #include "imgui/imgui_std.h"
 #include "imgui/renderer/font_stack.h"
 #include "sdl_window.h"
-#include "shadnet/client.h"
-#ifndef _WIN32
-#include <fcntl.h>
-#include <sys/select.h>
-#endif
+#include "shadnet/server_probe.h"
 
 namespace BigPictureMode {
 
@@ -185,124 +180,67 @@ static std::mutex majkaNetTestMutex;
 static std::string majkaNetTestResult;
 static std::thread majkaNetTestThread;
 
-static bool MajkaProbeTcp(const std::string& host, const std::string& port, std::string& error) {
-#ifdef _WIN32
-    WSADATA wsa{};
-    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
-        error = "Winsock initialization failed.";
-        return false;
-    }
-#endif
-    addrinfo hints{};
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    addrinfo* addresses = nullptr;
-    const int resolved = getaddrinfo(host.c_str(), port.c_str(), &hints, &addresses);
-    if (resolved != 0) {
-#ifdef _WIN32
-        error = "DNS lookup failed (code " + std::to_string(resolved) + ").";
-        WSACleanup();
-#else
-        error = std::string("DNS lookup failed: ") + gai_strerror(resolved);
-#endif
-        return false;
-    }
-
-    bool connected = false;
-    error = "Could not connect to " + host + ":" + port + ".";
-    for (addrinfo* address = addresses; address && !connected; address = address->ai_next) {
-        ShadSocketHandle sock =
-            ::socket(address->ai_family, address->ai_socktype, address->ai_protocol);
-        if (sock == SHAD_INVALID_SOCK)
-            continue;
-#ifdef _WIN32
-        u_long nonblocking = 1;
-        ioctlsocket(sock, FIONBIO, &nonblocking);
-#else
-        const int oldFlags = fcntl(sock, F_GETFL, 0);
-        if (oldFlags >= 0)
-            fcntl(sock, F_SETFL, oldFlags | O_NONBLOCK);
-#endif
-#ifdef _WIN32
-        const int rc = ::connect(sock, address->ai_addr, static_cast<int>(address->ai_addrlen));
-#else
-        const int rc =
-            ::connect(sock, address->ai_addr, static_cast<socklen_t>(address->ai_addrlen));
-#endif
-        bool ready = (rc == 0);
-        if (!ready) {
-#ifdef _WIN32
-            const int connectError = WSAGetLastError();
-            const bool inProgress =
-                connectError == WSAEWOULDBLOCK || connectError == WSAEINPROGRESS;
-#else
-            const bool inProgress = errno == EINPROGRESS;
-#endif
-            if (inProgress) {
-                fd_set writeSet;
-                FD_ZERO(&writeSet);
-                FD_SET(sock, &writeSet);
-                timeval timeout{3, 0};
-#ifdef _WIN32
-                const int selected = select(0, nullptr, &writeSet, nullptr, &timeout);
-#else
-                const int selected = select(sock + 1, nullptr, &writeSet, nullptr, &timeout);
-#endif
-                if (selected > 0 && FD_ISSET(sock, &writeSet)) {
-                    int socketError = 0;
-#ifdef _WIN32
-                    int errorLength = sizeof(socketError);
-#else
-                    socklen_t errorLength = sizeof(socketError);
-#endif
-                    if (getsockopt(sock, SOL_SOCKET, SO_ERROR,
-#ifdef _WIN32
-                                   reinterpret_cast<char*>(&socketError),
-#else
-                                   &socketError,
-#endif
-                                   &errorLength) == 0 &&
-                        socketError == 0) {
-                        ready = true;
-                    }
-                }
-            }
-        }
-        SHAD_CLOSE(sock);
-        connected = ready;
-    }
-    freeaddrinfo(addresses);
-#ifdef _WIN32
-    WSACleanup();
-#endif
-    if (connected) {
-        error =
-            "TCP reachable: " + host + ":" + port + ". Credentials are not tested by this probe.";
-    }
-    return connected;
-}
-
 static void MajkaStartNetworkTest() {
     if (majkaNetTestState.load() == 1)
         return;
     if (majkaNetTestThread.joinable())
         majkaNetTestThread.join();
+
     std::string endpoint = EmulatorSettings.GetShadNetServer();
     std::string host = endpoint;
-    std::string port = "31313";
+    u16 port = 31313;
     const auto colon = endpoint.rfind(':');
     if (colon != std::string::npos && endpoint.find(']') == std::string::npos) {
         host = endpoint.substr(0, colon);
-        port = endpoint.substr(colon + 1);
+        try {
+            const auto parsed_port = std::stoul(endpoint.substr(colon + 1));
+            if (parsed_port == 0 || parsed_port > 65535) {
+                std::lock_guard lock(majkaNetTestMutex);
+                majkaNetTestResult = "Invalid shadNet server port. Expected 1-65535.";
+                majkaNetTestState.store(-1);
+                return;
+            }
+            port = static_cast<u16>(parsed_port);
+        } catch (const std::exception&) {
+            std::lock_guard lock(majkaNetTestMutex);
+            majkaNetTestResult = "Invalid shadNet server port. Expected a numeric port.";
+            majkaNetTestState.store(-1);
+            return;
+        }
     }
+
     majkaNetTestState.store(1);
     {
         std::lock_guard lock(majkaNetTestMutex);
-        majkaNetTestResult = "Testing DNS and TCP reachability...";
+        majkaNetTestResult = "Testing DNS, TCP and shadNet ServerInfo handshake...";
     }
-    majkaNetTestThread = std::thread([host = std::move(host), port = std::move(port)] {
+    majkaNetTestThread = std::thread([host = std::move(host), port] {
+        const ShadNet::ProbeInfo probe = ShadNet::ProbeServer(host, port);
         std::string result;
-        const bool ok = MajkaProbeTcp(host, port, result);
+        bool ok = false;
+        switch (probe.result) {
+        case ShadNet::ProbeResult::Ok:
+            ok = true;
+            result = fmt::format(
+                "shadNet reachable: {}:{}; protocol v{}. Credentials are not tested.",
+                host, port, ShadNet::SHAD_PROTOCOL_VERSION);
+            break;
+        case ShadNet::ProbeResult::Unreachable:
+            result = fmt::format(
+                "shadNet DNS/TCP probe failed for {}:{}. Check DNS, network access and server port.",
+                host, port);
+            break;
+        case ShadNet::ProbeResult::VersionMismatch:
+            result = fmt::format(
+                "Server {}:{} is reachable, but protocol version differs (server v{}, emulator v{}).",
+                host, port, probe.server_version, ShadNet::SHAD_PROTOCOL_VERSION);
+            break;
+        case ShadNet::ProbeResult::ProtocolError:
+            result = fmt::format(
+                "Server {}:{} accepted TCP but returned an invalid or incomplete ServerInfo handshake.",
+                host, port);
+            break;
+        }
         {
             std::lock_guard lock(majkaNetTestMutex);
             majkaNetTestResult = std::move(result);
@@ -539,9 +477,9 @@ static void DrawMajkaNetworkPage() {
     }
     ImGui::Separator();
     ImGui::TextWrapped(
-        "This probe checks DNS + TCP reachability on the configured shadNet port only; it does not "
-        "attempt a second login or validate the password. The emulator performs the actual shadNet "
-        "authentication when the game starts. No Discord credentials are requested.");
+        "This probe performs the same DNS, TCP and ServerInfo handshake checks used at startup. "
+        "It does not log in or validate the password. The emulator performs account authentication "
+        "when shadNet starts. No Discord credentials are requested.");
 }
 
 static void DrawMajkaProfilesPage() {
