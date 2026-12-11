@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -30,6 +31,7 @@ void Register(Libraries::HleModuleRegistry& registry);
 // host's area, level and position on create_room. Ignored unless the executable is 1.09.
 void SetImage(std::uint8_t* image, std::uint64_t size);
 // sceHttp: the headers the game server binds a request to the account and ruleset with.
-void AddGameHeaders(std::vector<std::pair<std::string, std::string>>& headers);
+void AddGameHeaders(std::vector<std::pair<std::string, std::string>>& headers,
+                   std::string_view host, std::uint16_t port);
 
 } // namespace BbThd
