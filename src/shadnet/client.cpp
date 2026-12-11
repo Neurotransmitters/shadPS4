@@ -207,7 +207,7 @@ void ShadNetClient::ConnectThread() {
     if (!m_token.empty())
         req.set_token(m_token);
     req.set_title_id(m_title_id.empty() ? std::string(Common::ElfInfo::Instance().GameSerial())
-                                         : m_title_id);
+                                        : m_title_id);
     req.set_title_name(m_title_name.empty() ? std::string(Common::ElfInfo::Instance().Title())
                                             : m_title_name);
     // Appear-Offline preference. shadNet handles us as offline for everyone else while set.
