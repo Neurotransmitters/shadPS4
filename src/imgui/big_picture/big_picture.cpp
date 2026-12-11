@@ -195,7 +195,11 @@ static bool MajkaProbeTcp(const std::string& host, const std::string& port, std:
         const int oldFlags = fcntl(sock, F_GETFL, 0);
         if (oldFlags >= 0) fcntl(sock, F_SETFL, oldFlags | O_NONBLOCK);
 #endif
+#ifdef _WIN32
+        const int rc = ::connect(sock, address->ai_addr, static_cast<int>(address->ai_addrlen));
+#else
         const int rc = ::connect(sock, address->ai_addr, static_cast<socklen_t>(address->ai_addrlen));
+#endif
         bool ready = (rc == 0);
         if (!ready) {
 #ifdef _WIN32
