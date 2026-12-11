@@ -180,6 +180,10 @@ static std::atomic<int> majkaNetTestState{0}; // 0 idle, 1 running, 2 reachable,
 static std::mutex majkaNetTestMutex;
 static std::string majkaNetTestResult;
 static std::thread majkaNetTestThread;
+static std::atomic<int> majkaThdTestState{0}; // 0 idle, 1 running, 2 all checks passed, -1 one or more failed
+static std::mutex majkaThdTestMutex;
+static std::string majkaThdTestResult;
+static std::thread majkaThdTestThread;
 
 static void MajkaStartNetworkTest() {
     if (majkaNetTestState.load() == 1)
@@ -188,6 +192,7 @@ static void MajkaStartNetworkTest() {
         majkaNetTestThread.join();
 
     std::string endpoint = EmulatorSettings.GetShadNetServer();
+    const std::string webApiEndpoint = EmulatorSettings.GetShadNetWebApiServer();
     std::string host = endpoint;
     u16 port = 31313;
     const auto colon = endpoint.rfind(':');
@@ -224,15 +229,18 @@ static void MajkaStartNetworkTest() {
         std::lock_guard lock(majkaNetTestMutex);
         majkaNetTestResult = "Testing DNS, TCP and shadNet ServerInfo handshake...";
     }
-    majkaNetTestThread = std::thread([host = std::move(host), port] {
+    majkaNetTestThread = std::thread([host = std::move(host), port, webApiEndpoint] {
         const ShadNet::ProbeInfo probe = ShadNet::ProbeServer(host, port);
+        const ShadNet::HttpProbeInfo webApi = ShadNet::ProbeWebApi(webApiEndpoint);
         std::string result;
         bool ok = false;
         switch (probe.result) {
         case ShadNet::ProbeResult::Ok:
             ok = true;
-            result = fmt::format("shadNet reachable: {}:{}; {}. Credentials are not tested.", host,
-                                 port, probe.detail);
+            result = fmt::format(
+                "shadNet TCP {}:{}: {}. WebAPI {}: {}. Account credentials are not tested.",
+                host, port, probe.detail, webApiEndpoint,
+                webApi.reachable ? webApi.detail : webApi.detail);
             break;
         case ShadNet::ProbeResult::Unreachable:
             result = fmt::format("shadNet probe failed for {}:{} — {}", host, port, probe.detail);
@@ -244,11 +252,49 @@ static void MajkaStartNetworkTest() {
             result = fmt::format("Server {}:{} — {}", host, port, probe.detail);
             break;
         }
+        if (probe.result != ShadNet::ProbeResult::Ok) {
+            result += fmt::format("\nWebAPI {}: {}.", webApiEndpoint, webApi.detail);
+        }
+        ok = ok && webApi.reachable;
         {
             std::lock_guard lock(majkaNetTestMutex);
             majkaNetTestResult = std::move(result);
         }
         majkaNetTestState.store(ok ? 2 : -1);
+    });
+}
+
+static void MajkaStartThdTest() {
+    if (majkaThdTestState.load() == 1)
+        return;
+    if (majkaThdTestThread.joinable())
+        majkaThdTestThread.join();
+
+    const User* user = UserManagement.GetUserByID(majkaSelectedUser);
+    const std::string token = user ? user->thd_token : std::string{};
+    majkaThdTestState.store(1);
+    {
+        std::lock_guard lock(majkaThdTestMutex);
+        majkaThdTestResult = "Testing THD game API, session service, STUN and account token...";
+    }
+    majkaThdTestThread = std::thread([token] {
+        const ShadNet::ThdProbeInfo probe = ShadNet::ProbeTheHuntersDream(token);
+        const bool ok = probe.game_api.reachable && probe.session_api.reachable &&
+                        probe.stun_reachable && probe.authentication.reachable;
+        const auto line = [](const char* name, bool passed, const std::string& detail) {
+            return fmt::format("{}: {} — {}", name, passed ? "OK" : "FAILED", detail);
+        };
+        std::string result =
+            line("Game API HTTPS 20443", probe.game_api.reachable, probe.game_api.detail) + "\n" +
+            line("Session API HTTPS 18671", probe.session_api.reachable, probe.session_api.detail) +
+            "\n" + line("STUN UDP 3478", probe.stun_reachable, probe.stun_detail) + "\n" +
+            line("THD account /auth/whoami", probe.authentication.reachable,
+                 probe.authentication.detail);
+        {
+            std::lock_guard lock(majkaThdTestMutex);
+            majkaThdTestResult = std::move(result);
+        }
+        majkaThdTestState.store(ok ? 2 : -1);
     });
 }
 
