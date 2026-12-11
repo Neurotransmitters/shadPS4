@@ -305,7 +305,6 @@ HttpProbeInfo ProbeWebApi(const std::string& url, u32 timeout_ms) {
     return info;
 }
 
-
 ShadNetLoginProbeInfo ProbeShadNetLogin(const std::string& host, u16 port, const std::string& npid,
                                         const std::string& password, const std::string& token,
                                         u32 timeout_ms) {
@@ -318,8 +317,7 @@ ShadNetLoginProbeInfo ProbeShadNetLogin(const std::string& host, u16 port, const
     info.attempted = true;
     ShadNetClient client;
     client.Start(host, port, npid, password, token);
-    const auto deadline = std::chrono::steady_clock::now() +
-                          std::chrono::milliseconds(timeout_ms);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
     while (std::chrono::steady_clock::now() < deadline) {
         if (client.IsAuthenticated() && !client.GetBearerToken().empty()) {
             info.authenticated = true;
