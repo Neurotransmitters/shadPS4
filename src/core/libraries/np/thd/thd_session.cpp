@@ -9,6 +9,7 @@
 #include "core/libraries/libs.h"
 #include "thd.h"
 #include "thd_internal.h"
+#include "windows_trust.h"
 
 #include <algorithm>
 #include <atomic>
@@ -261,6 +262,7 @@ HttpResult Perform(const std::string& base, const std::string& path, const std::
         cli->set_follow_location(false);
 #ifdef CPPHTTPLIB_OPENSSL_SUPPORT
         cli->enable_server_certificate_verification(Cfg().verify_tls);
+        WindowsTrust::Apply(*cli, base);
 #endif
     };
     const bool reused = cli != nullptr;
