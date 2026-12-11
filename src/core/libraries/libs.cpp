@@ -5,6 +5,7 @@
 #include "common/elf_info.h"
 #include "common/singleton.h"
 #include "core/emulator_settings.h"
+#include "core/user_settings.h"
 #include "core/libraries/ajm/ajm.h"
 #include "core/libraries/app_content/app_content.h"
 #include "core/libraries/audio/audioin.h"
@@ -272,6 +273,17 @@ const HleModuleDefinition* FindOrRegisterHleModule(HleModuleRegistry& hle_module
 void InitHLELibs(HleModuleRegistry& hle_modules) {
     Core::InitializeGuestClock();
     LOG_INFO(Lib_Kernel, "Initializing HLE libraries");
+
+    // THD's HLE imports must be registered before the game libraries are loaded. Configure
+    // the selected primary profile here, not only later in NpHandler::Initialize().
+    if (const User* primary = UserManagement.GetUserByPlayerIndex(1);
+        primary && primary->thd_enabled) {
+        if (!BbThd::Configure(primary->thd_online_id, primary->thd_token,
+                              EmulatorSettings.GetP2PPort())) {
+            LOG_WARNING(Lib_Kernel,
+                        "THD is enabled for the primary user but its Online ID or token is empty");
+        }
+    }
 
     if (BbThd::Enabled()) {
         LOG_INFO(Lib_Kernel, "Registering The Hunter's Dream NP/Matching2/Net backend");
