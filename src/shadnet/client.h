@@ -306,7 +306,8 @@ public:
 
     void Start(const std::string& host, u16 port, const std::string& npid,
                const std::string& password, const std::string& token = {},
-               const std::string& title_id = {}, const std::string& title_name = {});
+               const std::string& title_id = {}, const std::string& title_name = {},
+               bool appear_offline = false);
     void Stop();
 
     ShadNetState WaitForConnection();
