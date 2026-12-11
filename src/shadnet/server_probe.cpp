@@ -250,7 +250,8 @@ HttpProbeInfo ProbeLocalUdpPort(u16 port) {
     address.sin_port = htons(port);
     if (::bind(sock, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
 #ifdef _WIN32
-        info.detail = "UDP port bind failed (Winsock code " + std::to_string(WSAGetLastError()) + ")";
+        info.detail =
+            "UDP port bind failed (Winsock code " + std::to_string(WSAGetLastError()) + ")";
 #else
         info.detail = "UDP port bind failed (errno " + std::to_string(errno) + ")";
 #endif
@@ -342,8 +343,8 @@ bool ProbeThdStun(std::string& detail, u32 timeout_ms) {
     receive_timeout.tv_usec =
         static_cast<decltype(receive_timeout.tv_usec)>((timeout_ms % 1000) * 1000);
 #endif
-    ::setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO,
-                 reinterpret_cast<const char*>(&receive_timeout), sizeof(receive_timeout));
+    ::setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&receive_timeout),
+                 sizeof(receive_timeout));
 
     std::array<u8, 20> request{};
     request[1] = 0x01; // STUN Binding Request
@@ -393,8 +394,8 @@ bool ProbeThdStun(std::string& detail, u32 timeout_ms) {
 
 ThdProbeInfo ProbeTheHuntersDream(const std::string& token, u32 timeout_ms) {
     ThdProbeInfo info;
-    info.game_api = ProbeThdHttps("https://thehuntersdream.com:20443",
-                                  "/bb-eu/ss.info", timeout_ms);
+    info.game_api =
+        ProbeThdHttps("https://thehuntersdream.com:20443", "/bb-eu/ss.info", timeout_ms);
     info.session_api = ProbeThdHttps("https://thehuntersdream.com:18671", "/", timeout_ms);
     info.stun_reachable = ProbeThdStun(info.stun_detail, timeout_ms);
     if (token.empty()) {
