@@ -193,6 +193,8 @@ static std::mutex majkaP2PTestMutex;
 static std::string majkaP2PTestResult;
 static std::thread majkaP2PTestThread;
 
+static bool MajkaHasNonWhitespace(const std::string& value);
+
 static void MajkaStartNetworkTest() {
     if (majkaNetTestState.load() == 1)
         return;
