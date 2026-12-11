@@ -33,6 +33,7 @@
 #include "imgui/imgui_std.h"
 #include "imgui/renderer/font_stack.h"
 #include "sdl_window.h"
+#include "shadnet/client.h"
 #include "shadnet/server_probe.h"
 
 namespace BigPictureMode {
