@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <array>
+#include <cctype>
 #include <chrono>
 #include <cstring>
 #include <random>
 #include <string>
 #include <string_view>
 #include <vector>
+#include <mutex>
 #include <httplib.h>
 #include <nlohmann/json.hpp>
 #include "common/logging/log.h"
@@ -17,12 +19,11 @@
 #ifdef _WIN32
 #pragma comment(lib, "Ws2_32.lib")
 static void ProbePlatformInit() {
-    static bool done = false;
-    if (!done) {
-        WSADATA wd;
+    static std::once_flag once;
+    std::call_once(once, [] {
+        WSADATA wd{};
         WSAStartup(MAKEWORD(2, 2), &wd);
-        done = true;
-    }
+    });
 }
 #else
 static void ProbePlatformInit() {}
@@ -287,6 +288,7 @@ HttpProbeInfo ProbeWebApi(const std::string& url, u32 timeout_ms) {
         client.set_read_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_write_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_keep_alive(false);
+        client.set_follow_location(false);
         const auto response = client.Get("/");
         if (!response) {
             info.detail = "HTTP request failed: " + httplib::to_string(response.error());
@@ -339,6 +341,7 @@ HttpProbeInfo ProbeThdGameApi(u32 timeout_ms) {
         client.set_read_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_write_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_keep_alive(false);
+        client.set_follow_location(false);
         const auto response = client.Get("/bb-eu/ss.info");
         if (!response) {
             info.detail = "Game API request failed: " + httplib::to_string(response.error());
@@ -370,6 +373,7 @@ HttpProbeInfo ProbeThdHttps(const std::string& url, const std::string& path, u32
         client.set_read_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_write_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_keep_alive(false);
+        client.set_follow_location(false);
         const auto response = client.Get(path);
         if (!response) {
             info.detail = "HTTPS request failed: " + httplib::to_string(response.error());
@@ -477,6 +481,7 @@ ThdProbeInfo ProbeTheHuntersDream(const std::string& token, u32 timeout_ms) {
         client.set_read_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_write_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_keep_alive(false);
+        client.set_follow_location(false);
         const nlohmann::json body = {{"Token", token}};
         const auto response = client.Post("/auth/whoami", body.dump(), "application/json");
         if (!response) {
