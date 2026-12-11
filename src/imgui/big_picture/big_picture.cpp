@@ -276,14 +276,17 @@ static bool MajkaProbeTcp(const std::string& host, const std::string& port, std:
     WSACleanup();
 #endif
     if (connected) {
-        error = "TCP reachable: " + host + ":" + port + ". Credentials are not tested by this probe.";
+        error =
+            "TCP reachable: " + host + ":" + port + ". Credentials are not tested by this probe.";
     }
     return connected;
 }
 
 static void MajkaStartNetworkTest() {
-    if (majkaNetTestState.load() == 1) return;
-    if (majkaNetTestThread.joinable()) majkaNetTestThread.join();
+    if (majkaNetTestState.load() == 1)
+        return;
+    if (majkaNetTestThread.joinable())
+        majkaNetTestThread.join();
     std::string endpoint = EmulatorSettings.GetShadNetServer();
     std::string host = endpoint;
     std::string port = "31313";
@@ -309,12 +312,15 @@ static void MajkaStartNetworkTest() {
 }
 
 static bool MajkaValidTitleId(const std::string& titleId) {
-    if (titleId.size() != 9) return false;
+    if (titleId.size() != 9)
+        return false;
     for (size_t i = 0; i < 4; ++i) {
-        if (titleId[i] < 'A' || titleId[i] > 'Z') return false;
+        if (titleId[i] < 'A' || titleId[i] > 'Z')
+            return false;
     }
     for (size_t i = 4; i < 9; ++i) {
-        if (titleId[i] < '0' || titleId[i] > '9') return false;
+        if (titleId[i] < '0' || titleId[i] > '9')
+            return false;
     }
     return true;
 }
@@ -330,7 +336,8 @@ static std::filesystem::path MajkaOverridesPath() {
 static void MajkaLoadOverrides() {
     majkaOverrideRows.clear();
     if (majkaOverridesPerGame && !MajkaValidTitleId(majkaTitleId)) {
-        majkaNetworkMessage = "Invalid title ID. Expected four capital letters followed by five digits.";
+        majkaNetworkMessage =
+            "Invalid title ID. Expected four capital letters followed by five digits.";
         majkaOverridesLoaded = true;
         return;
     }
@@ -342,15 +349,15 @@ static void MajkaLoadOverrides() {
             in >> root;
             if (root.is_object()) {
                 for (auto it = root.begin(); it != root.end(); ++it) {
-                    if (!it.value().is_string()) continue;
+                    if (!it.value().is_string())
+                        continue;
                     std::string match = it.key();
                     bool enabled = true;
                     if (!match.empty() && match.front() == '_') {
                         enabled = false;
                         match.erase(match.begin());
                     }
-                    majkaOverrideRows.push_back(
-                        {match, it.value().get<std::string>(), enabled});
+                    majkaOverrideRows.push_back({match, it.value().get<std::string>(), enabled});
                 }
             }
         } catch (const std::exception& e) {
@@ -370,26 +377,36 @@ static void MajkaLoadOverrides() {
 }
 
 static bool MajkaValidEndpoint(const std::string& value, bool target) {
-    if (value.empty()) return false;
-    if (value == "*" && !target) return true;
+    if (value.empty())
+        return false;
+    if (value == "*" && !target)
+        return true;
     std::string rest = value;
     const auto sep = rest.find("://");
     if (sep != std::string::npos) {
         const auto scheme = rest.substr(0, sep);
-        if (scheme != "http" && scheme != "https") return false;
+        if (scheme != "http" && scheme != "https")
+            return false;
         rest.erase(0, sep + 3);
     }
-    if (rest.empty()) return false;
+    if (rest.empty())
+        return false;
     const auto colon = rest.rfind(':');
     if (colon != std::string::npos) {
-        if (colon == 0) return false;
+        if (colon == 0)
+            return false;
         const auto portText = rest.substr(colon + 1);
-        if (portText.empty() || !std::all_of(portText.begin(), portText.end(),
-            [](unsigned char c) { return std::isdigit(c); })) return false;
+        if (portText.empty() ||
+            !std::all_of(portText.begin(), portText.end(),
+                         [](unsigned char c) { return std::isdigit(c); }))
+            return false;
         try {
             const auto port = std::stoul(portText);
-            if (port == 0 || port > 65535) return false;
-        } catch (...) { return false; }
+            if (port == 0 || port > 65535)
+                return false;
+        } catch (...) {
+            return false;
+        }
     }
     return true;
 }
@@ -401,7 +418,8 @@ static bool MajkaSaveOverrides() {
     }
     nlohmann::json root = nlohmann::json::object();
     for (const auto& row : majkaOverrideRows) {
-        if (row.match.empty() && row.target.empty()) continue;
+        if (row.match.empty() && row.target.empty())
+            continue;
         if (!MajkaValidEndpoint(row.match, false) || !MajkaValidEndpoint(row.target, true)) {
             majkaNetworkMessage = "Invalid host rule. Check match and redirect target.";
             return false;
@@ -506,18 +524,24 @@ static void DrawMajkaNetworkPage() {
         majkaNetworkMessage = "Network settings saved.";
     }
     ImGui::SameLine();
-    if (ImGui::Button("Test shadNet TCP")) MajkaStartNetworkTest();
+    if (ImGui::Button("Test shadNet TCP"))
+        MajkaStartNetworkTest();
     const int testState = majkaNetTestState.load();
-    if (testState == 1) ImGui::TextDisabled("Network test running...");
+    if (testState == 1)
+        ImGui::TextDisabled("Network test running...");
     {
         std::lock_guard lock(majkaNetTestMutex);
-        if (!majkaNetTestResult.empty()) ImGui::TextWrapped("%s", majkaNetTestResult.c_str());
+        if (!majkaNetTestResult.empty())
+            ImGui::TextWrapped("%s", majkaNetTestResult.c_str());
     }
     if (!majkaNetworkMessage.empty()) {
         ImGui::TextWrapped("%s", majkaNetworkMessage.c_str());
     }
     ImGui::Separator();
-    ImGui::TextWrapped("This probe checks DNS + TCP reachability on the configured shadNet port only; it does not attempt a second login or validate the password. The emulator performs the actual shadNet authentication when the game starts. No Discord credentials are requested.");
+    ImGui::TextWrapped(
+        "This probe checks DNS + TCP reachability on the configured shadNet port only; it does not "
+        "attempt a second login or validate the password. The emulator performs the actual shadNet "
+        "authentication when the game starts. No Discord credentials are requested.");
 }
 
 static void DrawMajkaProfilesPage() {
@@ -565,7 +589,8 @@ static void DrawMajkaProfilesPage() {
             manager.SetDefaultUser(static_cast<u32>(user->user_id));
             majkaNetworkMessage = "Primary profile selected for controller slot 1.";
         }
-        ImGui::TextDisabled("%s", user->logged_in ? "User service: logged in" : "User service: not logged in");
+        ImGui::TextDisabled("%s", user->logged_in ? "User service: logged in"
+                                                  : "User service: not logged in");
     }
     ImGui::EndGroup();
 }
@@ -585,7 +610,8 @@ static bool MajkaImportOverrides(const std::filesystem::path& path) {
         }
         std::vector<MajkaOverrideRow> imported;
         for (auto it = root.begin(); it != root.end(); ++it) {
-            if (!it.value().is_string()) continue;
+            if (!it.value().is_string())
+                continue;
             std::string match = it.key();
             bool enabled = true;
             if (!match.empty() && match.front() == '_') {
@@ -596,7 +622,8 @@ static bool MajkaImportOverrides(const std::filesystem::path& path) {
         }
         majkaOverrideRows = std::move(imported);
         majkaSelectedOverride = -1;
-        majkaNetworkMessage = "Imported " + std::to_string(majkaOverrideRows.size()) + " rules. Save to apply.";
+        majkaNetworkMessage =
+            "Imported " + std::to_string(majkaOverrideRows.size()) + " rules. Save to apply.";
         return true;
     } catch (const std::exception& e) {
         majkaNetworkMessage = std::string("Invalid JSON: ") + e.what();
@@ -607,7 +634,8 @@ static bool MajkaImportOverrides(const std::filesystem::path& path) {
 static bool MajkaExportOverrides(const std::filesystem::path& path) {
     nlohmann::json root = nlohmann::json::object();
     for (const auto& row : majkaOverrideRows) {
-        if (row.match.empty() && row.target.empty()) continue;
+        if (row.match.empty() && row.target.empty())
+            continue;
         if (!MajkaValidEndpoint(row.match, false) || !MajkaValidEndpoint(row.target, true)) {
             majkaNetworkMessage = "Cannot export: invalid host rule.";
             return false;
@@ -653,12 +681,14 @@ static void DrawMajkaOverridesPage() {
             MajkaLoadOverrides();
         }
     }
-    if (!majkaOverridesLoaded) MajkaLoadOverrides();
+    if (!majkaOverridesLoaded)
+        MajkaLoadOverrides();
 
     ImGui::TextDisabled("%s", MajkaOverridesPath().string().c_str());
     if (ImGui::BeginTable("##majka_override_table", 3,
-        ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable |
-        ImGuiTableFlags_ScrollY, ImVec2(0, ImGui::GetContentRegionAvail().y - 105.0f * uiScale))) {
+                          ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
+                              ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY,
+                          ImVec2(0, ImGui::GetContentRegionAvail().y - 105.0f * uiScale))) {
         ImGui::TableSetupColumn("Enabled", ImGuiTableColumnFlags_WidthFixed, 75.0f * uiScale);
         ImGui::TableSetupColumn("Match / Source Host", ImGuiTableColumnFlags_WidthStretch, 1.0f);
         ImGui::TableSetupColumn("Redirect To", ImGuiTableColumnFlags_WidthStretch, 1.0f);
@@ -669,7 +699,8 @@ static void DrawMajkaOverridesPage() {
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::Checkbox("##enabled", &row.enabled);
-            if (ImGui::IsItemActivated()) majkaSelectedOverride = i;
+            if (ImGui::IsItemActivated())
+                majkaSelectedOverride = i;
             ImGui::TableSetColumnIndex(1);
             ImGui::SetNextItemWidth(-1);
             InputTextString("##match", &row.match);
@@ -729,11 +760,15 @@ static void DrawMajkaOverridesPage() {
             {"bb-playlog-prod.s3.amazonaws.com", "https://thehuntersdream.com:20443", true},
         };
     }
-    if (ImGui::Button("Save Host Overrides")) MajkaSaveOverrides();
+    if (ImGui::Button("Save Host Overrides"))
+        MajkaSaveOverrides();
     ImGui::SameLine();
-    if (ImGui::Button("Reload")) MajkaLoadOverrides();
-    if (!majkaNetworkMessage.empty()) ImGui::TextWrapped("%s", majkaNetworkMessage.c_str());
-    ImGui::TextDisabled("Per-game rules replace the global list. Changes are read when the emulator starts; restart after saving.");
+    if (ImGui::Button("Reload"))
+        MajkaLoadOverrides();
+    if (!majkaNetworkMessage.empty())
+        ImGui::TextWrapped("%s", majkaNetworkMessage.c_str());
+    ImGui::TextDisabled("Per-game rules replace the global list. Changes are read when the "
+                        "emulator starts; restart after saving.");
 }
 
 static void DrawMajkaHomePage() {
@@ -741,8 +776,8 @@ static void DrawMajkaHomePage() {
     Overlay::TextCentered("Bloodborne • shadPS4");
     ImGui::Separator();
     ImGui::TextWrapped("A focused, lightweight launcher for Bloodborne.");
-    const bool networkReady = EmulatorSettings.IsConnectedToNetwork() &&
-                              EmulatorSettings.IsShadNetEnabledSetting();
+    const bool networkReady =
+        EmulatorSettings.IsConnectedToNetwork() && EmulatorSettings.IsShadNetEnabledSetting();
     ImGui::Text("Network: %s", networkReady ? "Enabled" : "Disabled");
     ImGui::Text("Primary profile: %d", majkaSelectedUser);
     ImGui::Separator();
@@ -931,8 +966,7 @@ void Launch(char* executableName, bool sameProcess) {
     cfgBase.OversampleH = 2;
     cfgBase.OversampleV = 1;
 
-    io.FontDefault = ImGui::FontStack::AddPrimaryUiFont(
-        io.Fonts, 64.0f, 1, cfgBase, true);
+    io.FontDefault = ImGui::FontStack::AddPrimaryUiFont(io.Fonts, 64.0f, 1, cfgBase, true);
     io.FontGlobalScale = 0.5f;
     // size the big picture font atlas cap from the renderer limit
     const auto max_dim = SDL_GetNumberProperty(SDL_GetRendererProperties(renderer),
@@ -1001,16 +1035,19 @@ void Launch(char* executableName, bool sameProcess) {
         ImGui::SameLine();
         ImGui::SetCursorPosX(ImGui::GetWindowContentRegionMax().x - 210.0f * uiScale);
         ImGui::TextDisabled("%s", (EmulatorSettings.IsConnectedToNetwork() &&
-                                   EmulatorSettings.IsShadNetEnabledSetting()) ?
-                                   "NETWORK ENABLED" : "NETWORK DISABLED");
+                                   EmulatorSettings.IsShadNetEnabledSetting())
+                                      ? "NETWORK ENABLED"
+                                      : "NETWORK DISABLED");
         ImGui::Separator();
 
         const float navWidth = 190.0f * uiScale;
-        ImGui::BeginChild("##majka_navigation", ImVec2(navWidth, -ImGui::GetFrameHeightWithSpacing()), true);
+        ImGui::BeginChild("##majka_navigation",
+                          ImVec2(navWidth, -ImGui::GetFrameHeightWithSpacing()), true);
         const auto navButton = [&](const char* label, MajkaPage page) {
             if (ImGui::Selectable(label, majkaPage == page, 0, ImVec2(0, 42.0f * uiScale))) {
                 majkaPage = page;
-                if (page == MajkaPage::Overrides) MajkaLoadOverrides();
+                if (page == MajkaPage::Overrides)
+                    MajkaLoadOverrides();
             }
         };
         navButton("HOME", MajkaPage::Home);
@@ -1020,7 +1057,8 @@ void Launch(char* executableName, bool sameProcess) {
         navButton("HOST OVERRIDE", MajkaPage::Overrides);
         navButton("SETTINGS", MajkaPage::Settings);
         ImGui::Separator();
-        if (ImGui::Button("Exit", ImVec2(-1, 0))) ImGui::OpenPopup("Confirm Exit");
+        if (ImGui::Button("Exit", ImVec2(-1, 0)))
+            ImGui::OpenPopup("Confirm Exit");
         ImGui::EndChild();
 
         ImGui::SameLine();
@@ -1058,9 +1096,11 @@ void Launch(char* executableName, bool sameProcess) {
 
         ImGui::Separator();
         ImGui::SetNextItemWidth(230.0f * uiScale);
-        if (ImGui::IsWindowAppearing()) sliderScale = uiScale;
+        if (ImGui::IsWindowAppearing())
+            sliderScale = uiScale;
         ImGui::SliderFloat("UI Scale", &sliderScale, 0.75f, 1.5f);
-        if (ImGui::IsItemDeactivatedAfterEdit()) uiScale = sliderScale;
+        if (ImGui::IsItemDeactivatedAfterEdit())
+            uiScale = sliderScale;
         ImGui::SameLine();
         ImGui::TextDisabled("MAJKA  •  LIGHTWEIGHT BLOODBORNE LAUNCHER");
 
@@ -1101,7 +1141,8 @@ void Launch(char* executableName, bool sameProcess) {
         SDL_RenderPresent(renderer);
     }
 
-    if (majkaNetTestThread.joinable()) majkaNetTestThread.join();
+    if (majkaNetTestThread.joinable())
+        majkaNetTestThread.join();
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
