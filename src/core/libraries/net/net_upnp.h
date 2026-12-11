@@ -37,6 +37,7 @@ public:
     // External port the IGD mapped for us. Matches the internal port unless the router remapped it.
     u16 GetExternalPort() const;
     bool IsPortMappingSuccessful() const;
+    bool IsPortMappingComplete() const;
 
     void AddMapping(u16 port);
     void RemoveMapping(u16 port);
@@ -63,6 +64,7 @@ private:
     std::atomic<u16> m_external_port{0};
     std::atomic<u16> m_mapped_port{0}; // forwarded by MapPortAsync, removed on exit
     std::atomic<bool> m_mapping_succeeded{false};
+    std::atomic<bool> m_mapping_complete{false};
     char m_external_ip_str[16]{};
 
     char m_lan_addr[64]{};
