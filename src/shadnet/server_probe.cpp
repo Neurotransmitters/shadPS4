@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <cstdlib>
 #include <mutex>
 #include <random>
 #include <string>
@@ -553,45 +554,71 @@ ThdProbeInfo ProbeTheHuntersDream(const std::string& token, const std::string& e
     info.game_api = ProbeThdGameApi(timeout_ms);
     info.session_api = ProbeThdHttps("https://thehuntersdream.com:18671", "/", timeout_ms);
     info.stun_reachable = ProbeThdStun(info.stun_detail, timeout_ms);
-    if (token.empty()) {
-        info.authentication.detail = "THD token is empty; authentication was not attempted";
+    if (token.empty() || expected_online_id.empty()) {
+        info.authentication.detail =
+            "THD Online ID or token is empty; session authentication was not attempted";
         return info;
     }
     try {
-        httplib::Client client("https://thehuntersdream.com");
+        httplib::Client client("https://thehuntersdream.com:18671");
         client.set_connection_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_read_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_write_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_keep_alive(false);
         client.set_follow_location(false);
-        const nlohmann::json body = {{"Token", token}};
-        const auto response = client.Post("/auth/whoami", body.dump(), "application/json");
+
+        std::string client_version = "bbport";
+        if (const char* configured = std::getenv("BB_CLIENT_VERSION");
+            configured && configured[0] != '\0') {
+            client_version = configured;
+        }
+        std::replace(client_version.begin(), client_version.end(), ' ', '/');
+        const char* configured_ruleset = std::getenv("BB_THD_RULESET");
+        const std::string ruleset =
+            configured_ruleset && configured_ruleset[0] != '\0' ? configured_ruleset : "vanilla";
+        const httplib::Headers headers{{"Accept", "application/json"},
+                                       {"User-Agent", client_version},
+                                       {"X-BBHost-Ruleset", ruleset},
+                                       {"X-BB-Token", token}};
+        const nlohmann::json body = {{"OnlineId", expected_online_id.substr(0, 16)},
+                                     {"Cursor", 0},
+                                     {"Categories", {"matching2"}}};
+        const auto response =
+            client.Post("/np/events/poll", headers, body.dump(), "application/json");
         if (!response) {
             info.authentication.detail =
-                "Authentication request failed: " + httplib::to_string(response.error());
+                "THD session authentication request failed: " +
+                httplib::to_string(response.error());
             return info;
         }
         info.authentication.status = response->status;
-        const auto json = nlohmann::json::parse(response->body, nullptr, false);
-        if (!json.is_object() || !json.contains("ResKind") ||
-            !json["ResKind"].is_number_integer()) {
-            info.authentication.detail = "THD replied without a valid account status";
-            return info;
-        }
-        if (json["ResKind"].get<int>() != 0) {
-            const std::string reason = json.value("Message", std::string{});
+        if (response->status == 401) {
+            const auto json = nlohmann::json::parse(response->body, nullptr, false);
+            const std::string reason =
+                json.is_object() ? json.value("Message", std::string{}) : std::string{};
             info.authentication.detail =
-                "THD rejected the token" + (reason.empty() ? std::string{} : ": " + reason);
+                "THD refused this client/session (HTTP 401)" +
+                (reason.empty() ? std::string{} : ": " + reason);
             return info;
         }
-        const std::string online_id = json.value("OnlineId", std::string{});
-        info.authentication.reachable =
-            !online_id.empty() && response->status >= 200 && response->status < 300;
-        info.authentication.detail = info.authentication.reachable
-                                         ? "THD token accepted for " + online_id
-                                         : "THD returned success without an Online ID";
+        if (response->status < 200 || response->status >= 300) {
+            info.authentication.detail =
+                "THD session service returned HTTP " + std::to_string(response->status);
+            return info;
+        }
+        const auto json = nlohmann::json::parse(response->body, nullptr, false);
+        if (!json.is_object()) {
+            info.authentication.detail =
+                "THD session service answered, but did not return a valid JSON event-poll reply";
+            return info;
+        }
+        info.authentication.reachable = true;
+        info.authentication.detail =
+            "THD accepted the token for Online ID " + expected_online_id.substr(0, 16) +
+            " through the game event-poll endpoint";
     } catch (const std::exception& e) {
-        info.authentication.detail = std::string("THD authentication probe failed: ") + e.what();
+        info.authentication.detail =
+            std::string("THD session authentication probe failed: ") + e.what();
     }
     return info;
 }
