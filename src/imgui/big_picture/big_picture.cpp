@@ -6,6 +6,7 @@
 #include <atomic>
 #include <bit>
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -22,6 +23,7 @@
 #include "core/devtools/layer.h"
 #include "core/emulator_settings.h"
 #include "core/file_format/psf.h"
+#include "core/libraries/net/net_upnp.h"
 #include "core/file_sys/fs.h"
 #include "core/file_sys/ifile.h"
 #include "core/user_settings.h"
@@ -184,6 +186,10 @@ static std::atomic<int> majkaThdTestState{0}; // 0 idle, 1 running, 2 all checks
 static std::mutex majkaThdTestMutex;
 static std::string majkaThdTestResult;
 static std::thread majkaThdTestThread;
+static std::atomic<int> majkaP2PTestState{0};
+static std::mutex majkaP2PTestMutex;
+static std::string majkaP2PTestResult;
+static std::thread majkaP2PTestThread;
 
 static void MajkaStartNetworkTest() {
     if (majkaNetTestState.load() == 1)
@@ -192,6 +198,8 @@ static void MajkaStartNetworkTest() {
         majkaNetTestThread.join();
     if (majkaThdTestThread.joinable())
         majkaThdTestThread.join();
+    if (majkaP2PTestThread.joinable())
+        majkaP2PTestThread.join();
 
     std::string endpoint = EmulatorSettings.GetShadNetServer();
     const std::string webApiEndpoint = EmulatorSettings.GetShadNetWebApiServer();
@@ -297,6 +305,60 @@ static void MajkaStartThdTest() {
             majkaThdTestResult = std::move(result);
         }
         majkaThdTestState.store(ok ? 2 : -1);
+    });
+}
+
+
+static void MajkaStartP2PTest() {
+    if (majkaP2PTestState.load() == 1)
+        return;
+    if (majkaP2PTestThread.joinable())
+        majkaP2PTestThread.join();
+
+    const int port = EmulatorSettings.GetP2PPort();
+    const bool upnpEnabled = EmulatorSettings.IsUPnPEnabled();
+    majkaP2PTestState.store(1);
+    {
+        std::lock_guard lock(majkaP2PTestMutex);
+        majkaP2PTestResult = "Checking local UDP port and UPnP router discovery...";
+    }
+    majkaP2PTestThread = std::thread([port, upnpEnabled] {
+        const auto local = ShadNet::ProbeLocalUdpPort(static_cast<u16>(std::max(port, 0)));
+        std::string result =
+            fmt::format("Local P2P UDP port {}: {}.", port == 0 ? "automatic" : std::to_string(port),
+                        local.detail);
+        bool ok = local.reachable;
+        if (upnpEnabled && port > 0 && local.reachable) {
+            auto& upnp = Libraries::Net::UPnPClient::Instance();
+            upnp.SetP2PFeaturesEnabled(true);
+            upnp.Start();
+            upnp.MapPortAsync(static_cast<u16>(port));
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(12);
+            while (!upnp.IsPortMappingComplete() && std::chrono::steady_clock::now() < deadline)
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            if (upnp.IsPortMappingComplete() && upnp.IsPortMappingSuccessful()) {
+                result += fmt::format("\nUPnP: UDP {} successfully mapped; external IP {}.",
+                                      port, upnp.GetExternalIpString());
+            } else if (upnp.IsPortMappingComplete()) {
+                result += fmt::format("\nUPnP: router did not create UDP {} mapping. Check the "
+                                      "emulator log for the router's error.",
+                                      port);
+                ok = false;
+            } else {
+                result += "\nUPnP: mapping request timed out; no confirmed router mapping.";
+                ok = false;
+            }
+        } else if (!upnpEnabled) {
+            result += "\nUPnP: disabled in Majka network settings.";
+        } else if (port == 0) {
+            result += "\nUPnP: automatic P2P port is selected; a fixed port cannot be mapped "
+                      "before the game binds its socket.";
+        }
+        {
+            std::lock_guard lock(majkaP2PTestMutex);
+            majkaP2PTestResult = std::move(result);
+        }
+        majkaP2PTestState.store(ok ? 2 : -1);
     });
 }
 
@@ -517,6 +579,9 @@ static void DrawMajkaNetworkPage() {
     ImGui::SameLine();
     if (ImGui::Button("Test THD Connection"))
         MajkaStartThdTest();
+    ImGui::SameLine();
+    if (ImGui::Button("Test P2P / UPnP"))
+        MajkaStartP2PTest();
     const int testState = majkaNetTestState.load();
     if (testState == 1)
         ImGui::TextDisabled("Network test running...");
@@ -535,6 +600,13 @@ static void DrawMajkaNetworkPage() {
         std::lock_guard lock(majkaThdTestMutex);
         if (!majkaThdTestResult.empty())
             ImGui::TextWrapped("%s", majkaThdTestResult.c_str());
+    }
+    if (majkaP2PTestState.load() == 1)
+        ImGui::TextDisabled("P2P / UPnP diagnostics running...");
+    {
+        std::lock_guard lock(majkaP2PTestMutex);
+        if (!majkaP2PTestResult.empty())
+            ImGui::TextWrapped("%s", majkaP2PTestResult.c_str());
     }
     ImGui::Separator();
     ImGui::TextWrapped(
