@@ -280,17 +280,19 @@ UdpProbeInfo ProbeShadNetUdp(const std::string& host, u16 port, u32 timeout_ms) 
     ::setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO,
                  reinterpret_cast<const char*>(&receive_timeout), sizeof(receive_timeout));
 
-    // shadNet's Matching2/STUN ping: four-byte signaling vport header, command 0x01,
+    // shadNet's Matching2/STUN frame: six-byte PS4 signaling header, command 0x01,
     // a 16-byte NPID field, then the local IPv4 address. A synthetic probe ID avoids
     // changing the selected player's public UDP endpoint on the server.
-    std::array<u8, 25> request{};
+    std::array<u8, 27> request{};
     request[0] = 0xFF;
-    request[1] = 0xFF;
+    request[1] = 0x83;
     request[2] = 0xFF;
     request[3] = 0xFF;
-    request[4] = 0x01;
+    request[4] = 0xFF;
+    request[5] = 0xFF;
+    request[6] = 0x01;
     constexpr std::string_view probe_id = "MAJKA_PROBE";
-    std::copy(probe_id.begin(), probe_id.end(), request.begin() + 5);
+    std::copy(probe_id.begin(), probe_id.end(), request.begin() + 7);
 
     const int connected =
         ::connect(sock, addresses->ai_addr, static_cast<int>(addresses->ai_addrlen));
@@ -312,12 +314,12 @@ UdpProbeInfo ProbeShadNetUdp(const std::string& host, u16 port, u32 timeout_ms) 
     const int received =
         ::recv(sock, reinterpret_cast<char*>(response.data()), static_cast<int>(response.size()), 0);
     SHAD_CLOSE(sock);
-    if (received < 10) {
+    if (received < 12) {
         info.detail = "No shadNet matching/STUN UDP response before timeout";
         return info;
     }
-    const bool valid = response[0] == 0xFF && response[1] == 0xFF && response[2] == 0xFF &&
-                       response[3] == 0xFF;
+    const bool valid = response[0] == 0xFF && response[1] == 0x83 && response[2] == 0xFF &&
+                       response[3] == 0xFF && response[4] == 0xFF && response[5] == 0xFF;
     if (!valid) {
         info.detail = "shadNet UDP service replied with an invalid signaling frame";
         return info;
