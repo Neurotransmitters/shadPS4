@@ -320,7 +320,8 @@ UdpProbeInfo ProbeShadNetUdp(const std::string& host, u16 port, u32 timeout_ms) 
         return info;
     }
     const bool valid = response[0] == 0xFF && response[1] == 0x83 && response[2] == 0xFF &&
-                       response[3] == 0xFF && response[4] == 0xFF && response[5] == 0xFF;
+                       response[3] == 0xFF && response[4] == 0xFF && response[5] == 0xFF &&
+                       (response[10] != 0 || response[11] != 0);
     if (!valid) {
         info.detail = "shadNet UDP service replied with an invalid signaling frame";
         return info;
