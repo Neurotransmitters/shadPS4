@@ -322,10 +322,10 @@ ShadNetLoginProbeInfo ProbeShadNetLogin(const std::string& host, u16 port, const
     const auto deadline = std::chrono::steady_clock::now() +
                           std::chrono::milliseconds(timeout_ms);
     while (std::chrono::steady_clock::now() < deadline) {
-        if (client.IsAuthenticated()) {
+        if (client.IsAuthenticated() && !client.GetBearerToken().empty()) {
             info.authenticated = true;
             info.state = ShadNetState::Ok;
-            info.detail = "Account login accepted; bearer token received";
+            info.detail = "Account login accepted and bearer token received";
             client.Stop();
             return info;
         }
@@ -337,7 +337,9 @@ ShadNetLoginProbeInfo ProbeShadNetLogin(const std::string& host, u16 port, const
     }
 
     if (info.state == ShadNetState::Ok) {
-        info.detail = "Timed out waiting for the shadNet login reply";
+        info.detail = client.IsAuthenticated()
+                          ? "Login was accepted, but the bearer-token response did not arrive"
+                          : "Timed out waiting for the shadNet login reply";
     } else {
         switch (info.state) {
         case ShadNetState::FailureInput:
