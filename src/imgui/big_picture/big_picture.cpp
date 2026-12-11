@@ -418,7 +418,17 @@ static void MajkaLoadOverrides() {
     }
     const auto path = MajkaOverridesPath();
     std::ifstream in(path);
+    auto loadedPath = path;
+    if (!in.good() && majkaOverridesPerGame) {
+        in.clear();
+        const auto globalPath =
+            Common::FS::GetUserPath(Common::FS::PathType::UserDir) / "host_overrides.json";
+        in.open(globalPath);
+        if (in.good())
+            loadedPath = globalPath;
+    }
     if (in.good()) {
+        LOG_INFO(ImGui, "Majka: loading host overrides from {}", loadedPath.string());
         try {
             nlohmann::json root;
             in >> root;
@@ -436,7 +446,7 @@ static void MajkaLoadOverrides() {
                 }
             }
         } catch (const std::exception& e) {
-            LOG_ERROR(ImGui, "Majka: failed to read host overrides {}: {}", path.string(),
+            LOG_ERROR(ImGui, "Majka: failed to read host overrides {}: {}", loadedPath.string(),
                       e.what());
         }
     } else if (majkaOverridesPerGame && majkaTitleId == "CUSA03173") {
