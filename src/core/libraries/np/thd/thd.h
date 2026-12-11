@@ -33,6 +33,6 @@ void SetImage(std::uint8_t* image, std::uint64_t size);
 // sceHttp: the headers the game server binds a request to the account and ruleset with.
 void AddGameHeaders(std::vector<std::pair<std::string, std::string>>& headers);
 void AddGameHeaders(std::vector<std::pair<std::string, std::string>>& headers,
-                   std::string_view host, std::uint16_t port);
+                    std::string_view host, std::uint16_t port);
 
 } // namespace BbThd
