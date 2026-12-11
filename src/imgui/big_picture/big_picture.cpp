@@ -11,6 +11,7 @@
 #include <cstring>
 #include <mutex>
 #include <thread>
+#include <string>
 #include <fstream>
 #include <stb_image.h>
 #include <nlohmann/json.hpp>
