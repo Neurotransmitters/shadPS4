@@ -1,8 +1,14 @@
 // SPDX-FileCopyrightText: Copyright 2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <array>
+#include <chrono>
+#include <cstring>
+#include <random>
 #include <string>
 #include <vector>
+#include <httplib.h>
+#include <nlohmann/json.hpp>
 #include "common/logging/log.h"
 #include "shadnet/client.h" // socket platform typedefs + protocol constants
 #include "shadnet/server_probe.h"
@@ -225,6 +231,181 @@ ProbeInfo ProbeServer(const std::string& host, u16 port, u32 timeout_ms) {
         "ServerInfo handshake succeeded (protocol v" + std::to_string(info.server_version) + ")";
     LOG_INFO(ShadNet, "probe: server {}:{} is reachable (protocol v{})", host, port,
              info.server_version);
+    return info;
+}
+
+
+HttpProbeInfo ProbeWebApi(const std::string& url, u32 timeout_ms) {
+    HttpProbeInfo info;
+    if (url.empty()) {
+        info.detail = "WebAPI URL is empty";
+        return info;
+    }
+    try {
+        httplib::Client client(url);
+        client.set_connection_timeout(std::chrono::milliseconds(timeout_ms));
+        client.set_read_timeout(std::chrono::milliseconds(timeout_ms));
+        client.set_write_timeout(std::chrono::milliseconds(timeout_ms));
+        client.set_keep_alive(false);
+        const auto response = client.Get("/");
+        if (!response) {
+            info.detail = "HTTP request failed: " + httplib::to_string(response.error());
+            return info;
+        }
+        info.status = response->status;
+        info.reachable = true; // A 401/404 still proves the WebAPI HTTP listener answered.
+        info.detail = "HTTP listener answered with status " + std::to_string(info.status);
+    } catch (const std::exception& e) {
+        info.detail = std::string("HTTP probe failed: ") + e.what();
+    }
+    return info;
+}
+
+namespace {
+HttpProbeInfo ProbeThdHttps(const std::string& url, const std::string& path, u32 timeout_ms) {
+    HttpProbeInfo info;
+    try {
+        httplib::Client client(url);
+        client.set_connection_timeout(std::chrono::milliseconds(timeout_ms));
+        client.set_read_timeout(std::chrono::milliseconds(timeout_ms));
+        client.set_write_timeout(std::chrono::milliseconds(timeout_ms));
+        client.set_keep_alive(false);
+        const auto response = client.Get(path);
+        if (!response) {
+            info.detail = "HTTPS request failed: " + httplib::to_string(response.error());
+            return info;
+        }
+        info.status = response->status;
+        info.reachable = true;
+        info.detail = "HTTPS listener answered with status " + std::to_string(info.status);
+    } catch (const std::exception& e) {
+        info.detail = std::string("HTTPS probe failed: ") + e.what();
+    }
+    return info;
+}
+
+bool ProbeThdStun(std::string& detail, u32 timeout_ms) {
+    ProbePlatformInit();
+    addrinfo hints{};
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_DGRAM;
+    addrinfo* addresses = nullptr;
+    const int dns = ::getaddrinfo("thehuntersdream.com", "3478", &hints, &addresses);
+    if (dns != 0 || !addresses) {
+#ifdef _WIN32
+        detail = "STUN DNS resolution failed (Winsock code " + std::to_string(dns) + ")";
+#else
+        detail = std::string("STUN DNS resolution failed: ") + gai_strerror(dns);
+#endif
+        return false;
+    }
+    ShadSocketHandle sock = ::socket(addresses->ai_family, SOCK_DGRAM, IPPROTO_UDP);
+    if (sock == SHAD_INVALID_SOCK) {
+        detail = "STUN UDP socket creation failed";
+        ::freeaddrinfo(addresses);
+        return false;
+    }
+#ifdef _WIN32
+    DWORD receive_timeout = timeout_ms;
+#else
+    timeval receive_timeout{};
+    receive_timeout.tv_sec = static_cast<decltype(receive_timeout.tv_sec)>(timeout_ms / 1000);
+    receive_timeout.tv_usec =
+        static_cast<decltype(receive_timeout.tv_usec)>((timeout_ms % 1000) * 1000);
+#endif
+    ::setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO,
+                 reinterpret_cast<const char*>(&receive_timeout), sizeof(receive_timeout));
+
+    std::array<u8, 20> request{};
+    request[1] = 0x01; // STUN Binding Request
+    request[4] = 0x21;
+    request[5] = 0x12;
+    request[6] = 0xA4;
+    request[7] = 0x42;
+    std::random_device random;
+    for (std::size_t i = 8; i < request.size(); ++i)
+        request[i] = static_cast<u8>(random());
+
+    const int sent = ::sendto(sock, reinterpret_cast<const char*>(request.data()),
+                              static_cast<int>(request.size()), 0, addresses->ai_addr,
+                              static_cast<int>(addresses->ai_addrlen));
+    ::freeaddrinfo(addresses);
+    if (sent != static_cast<int>(request.size())) {
+        detail = "STUN Binding Request could not be sent";
+        SHAD_CLOSE(sock);
+        return false;
+    }
+
+    std::array<u8, 512> response{};
+    sockaddr_storage peer{};
+#ifdef _WIN32
+    int peer_size = sizeof(peer);
+#else
+    socklen_t peer_size = sizeof(peer);
+#endif
+    const int received = ::recvfrom(sock, reinterpret_cast<char*>(response.data()),
+                                    static_cast<int>(response.size()), 0,
+                                    reinterpret_cast<sockaddr*>(&peer), &peer_size);
+    SHAD_CLOSE(sock);
+    if (received < 20) {
+        detail = "No STUN response before timeout";
+        return false;
+    }
+    const bool valid = response[0] == 0x01 && response[1] == 0x01 &&
+                       std::equal(request.begin() + 8, request.end(), response.begin() + 8);
+    if (!valid) {
+        detail = "STUN server replied with an invalid Binding Response";
+        return false;
+    }
+    detail = "STUN Binding Response received";
+    return true;
+}
+} // namespace
+
+ThdProbeInfo ProbeTheHuntersDream(const std::string& token, u32 timeout_ms) {
+    ThdProbeInfo info;
+    info.game_api = ProbeThdHttps("https://thehuntersdream.com:20443",
+                                  "/bb-eu/ss.info", timeout_ms);
+    info.session_api = ProbeThdHttps("https://thehuntersdream.com:18671", "/", timeout_ms);
+    info.stun_reachable = ProbeThdStun(info.stun_detail, timeout_ms);
+    if (token.empty()) {
+        info.authentication.detail = "THD token is empty; authentication was not attempted";
+        return info;
+    }
+    try {
+        httplib::Client client("https://thehuntersdream.com");
+        client.set_connection_timeout(std::chrono::milliseconds(timeout_ms));
+        client.set_read_timeout(std::chrono::milliseconds(timeout_ms));
+        client.set_write_timeout(std::chrono::milliseconds(timeout_ms));
+        client.set_keep_alive(false);
+        const nlohmann::json body = {{"Token", token}};
+        const auto response = client.Post("/auth/whoami", body.dump(), "application/json");
+        if (!response) {
+            info.authentication.detail =
+                "Authentication request failed: " + httplib::to_string(response.error());
+            return info;
+        }
+        info.authentication.status = response->status;
+        const auto json = nlohmann::json::parse(response->body, nullptr, false);
+        if (!json.is_object() || !json.contains("ResKind") || !json["ResKind"].is_number_integer()) {
+            info.authentication.detail = "THD replied without a valid account status";
+            return info;
+        }
+        if (json["ResKind"].get<int>() != 0) {
+            const std::string reason = json.value("Message", std::string{});
+            info.authentication.detail =
+                "THD rejected the token" + (reason.empty() ? std::string{} : ": " + reason);
+            return info;
+        }
+        const std::string online_id = json.value("OnlineId", std::string{});
+        info.authentication.reachable = !online_id.empty() && response->status >= 200 &&
+                                         response->status < 300;
+        info.authentication.detail = info.authentication.reachable
+                                         ? "THD token accepted for " + online_id
+                                         : "THD returned success without an Online ID";
+    } catch (const std::exception& e) {
+        info.authentication.detail = std::string("THD authentication probe failed: ") + e.what();
+    }
     return info;
 }
 
