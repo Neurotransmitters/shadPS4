@@ -23,9 +23,9 @@
 #include "core/devtools/layer.h"
 #include "core/emulator_settings.h"
 #include "core/file_format/psf.h"
-#include "core/libraries/net/net_upnp.h"
 #include "core/file_sys/fs.h"
 #include "core/file_sys/ifile.h"
+#include "core/libraries/net/net_upnp.h"
 #include "core/user_settings.h"
 #include "emulator.h"
 #include "imgui/big_picture/big_picture.h"
@@ -182,7 +182,8 @@ static std::atomic<int> majkaNetTestState{0}; // 0 idle, 1 running, 2 reachable,
 static std::mutex majkaNetTestMutex;
 static std::string majkaNetTestResult;
 static std::thread majkaNetTestThread;
-static std::atomic<int> majkaThdTestState{0}; // 0 idle, 1 running, 2 all checks passed, -1 one or more failed
+static std::atomic<int> majkaThdTestState{
+    0}; // 0 idle, 1 running, 2 all checks passed, -1 one or more failed
 static std::mutex majkaThdTestMutex;
 static std::string majkaThdTestResult;
 static std::thread majkaThdTestThread;
@@ -248,9 +249,8 @@ static void MajkaStartNetworkTest() {
         case ShadNet::ProbeResult::Ok:
             ok = true;
             result = fmt::format(
-                "shadNet TCP {}:{}: {}. WebAPI {}: {}. Account credentials are not tested.",
-                host, port, probe.detail, webApiEndpoint,
-                webApi.reachable ? webApi.detail : webApi.detail);
+                "shadNet TCP {}:{}: {}. WebAPI {}: {}. Account credentials are not tested.", host,
+                port, probe.detail, webApiEndpoint, webApi.detail);
             break;
         case ShadNet::ProbeResult::Unreachable:
             result = fmt::format("shadNet probe failed for {}:{} — {}", host, port, probe.detail);
