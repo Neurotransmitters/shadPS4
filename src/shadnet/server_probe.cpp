@@ -241,6 +241,92 @@ ProbeInfo ProbeServer(const std::string& host, u16 port, u32 timeout_ms) {
     return info;
 }
 
+UdpProbeInfo ProbeShadNetUdp(const std::string& host, u16 port, u32 timeout_ms) {
+    UdpProbeInfo info;
+    if (host.empty()) {
+        info.detail = "shadNet UDP host is empty";
+        return info;
+    }
+
+    ProbePlatformInit();
+    addrinfo hints{};
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_DGRAM;
+    addrinfo* addresses = nullptr;
+    const int dns = ::getaddrinfo(host.c_str(), std::to_string(port).c_str(), &hints, &addresses);
+    if (dns != 0 || !addresses) {
+#ifdef _WIN32
+        info.detail = "shadNet UDP DNS resolution failed (Winsock code " + std::to_string(dns) + ")";
+#else
+        info.detail = std::string("shadNet UDP DNS resolution failed: ") + gai_strerror(dns);
+#endif
+        return info;
+    }
+
+    ShadSocketHandle sock = ::socket(addresses->ai_family, SOCK_DGRAM, IPPROTO_UDP);
+    if (sock == SHAD_INVALID_SOCK) {
+        info.detail = "shadNet UDP socket creation failed";
+        ::freeaddrinfo(addresses);
+        return info;
+    }
+#ifdef _WIN32
+    DWORD receive_timeout = timeout_ms;
+#else
+    timeval receive_timeout{};
+    receive_timeout.tv_sec = static_cast<decltype(receive_timeout.tv_sec)>(timeout_ms / 1000);
+    receive_timeout.tv_usec =
+        static_cast<decltype(receive_timeout.tv_usec)>((timeout_ms % 1000) * 1000);
+#endif
+    ::setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO,
+                 reinterpret_cast<const char*>(&receive_timeout), sizeof(receive_timeout));
+
+    // shadNet's Matching2/STUN ping: four-byte signaling vport header, command 0x01,
+    // a 16-byte NPID field, then the local IPv4 address. A synthetic probe ID avoids
+    // changing the selected player's public UDP endpoint on the server.
+    std::array<u8, 25> request{};
+    request[0] = 0xFF;
+    request[1] = 0xFF;
+    request[2] = 0xFF;
+    request[3] = 0xFF;
+    request[4] = 0x01;
+    constexpr std::string_view probe_id = "MAJKA_PROBE";
+    std::copy(probe_id.begin(), probe_id.end(), request.begin() + 5);
+
+    const int connected =
+        ::connect(sock, addresses->ai_addr, static_cast<int>(addresses->ai_addrlen));
+    ::freeaddrinfo(addresses);
+    if (connected != 0) {
+        info.detail = "shadNet UDP connect failed";
+        SHAD_CLOSE(sock);
+        return info;
+    }
+    const int sent = ::send(sock, reinterpret_cast<const char*>(request.data()),
+                            static_cast<int>(request.size()), 0);
+    if (sent != static_cast<int>(request.size())) {
+        info.detail = "shadNet UDP matching/STUN request could not be sent";
+        SHAD_CLOSE(sock);
+        return info;
+    }
+
+    std::array<u8, 64> response{};
+    const int received =
+        ::recv(sock, reinterpret_cast<char*>(response.data()), static_cast<int>(response.size()), 0);
+    SHAD_CLOSE(sock);
+    if (received < 10) {
+        info.detail = "No shadNet matching/STUN UDP response before timeout";
+        return info;
+    }
+    const bool valid = response[0] == 0xFF && response[1] == 0xFF && response[2] == 0xFF &&
+                       response[3] == 0xFF;
+    if (!valid) {
+        info.detail = "shadNet UDP service replied with an invalid signaling frame";
+        return info;
+    }
+    info.reachable = true;
+    info.detail = fmt::format("Matching/STUN UDP response received on port {}", port);
+    return info;
+}
+
 HttpProbeInfo ProbeLocalUdpPort(u16 port) {
     HttpProbeInfo info;
     ProbePlatformInit();
