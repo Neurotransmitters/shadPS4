@@ -46,4 +46,6 @@
 ## Current implementation checkpoint
 - Initial Majka Big Picture navigation and first-pass Network, Profiles, and Host Override screens were added to `src/imgui/big_picture/big_picture.cpp`.
 - A TCP reachability probe was added. It checks DNS/TCP only and deliberately does not authenticate the account.
-- This is not yet a completed or runtime-verified GUI. Qt-equivalent import/export/download controls, visual polish, build validation, and actual in-game network authentication remain follow-up work.
+- Host Override currently supports per-row enable/disable, inline editing, add/remove, JSON import/export, save/reload, global/per-game selection, and Bloodborne defaults. Title ID input is validated.
+- Published shad-net override download, final visual polish, build validation, and actual in-game network authentication remain follow-up work.
+- Do not mark Majka repaired until the GUI builds, opens, saves settings correctly, and Bloodborne authenticates over the intended network path.
