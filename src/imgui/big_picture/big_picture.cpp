@@ -2,14 +2,17 @@
 //  SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <fstream>
 #include <stb_image.h>
+#include <nlohmann/json.hpp>
 
 #include "common/logging/log.h"
 #include "common/path_util.h"
 #include "core/devtools/layer.h"
 #include "core/emulator_settings.h"
+#include "core/user_settings.h"
 #include "core/file_format/psf.h"
 #include "core/file_sys/fs.h"
 #include "core/file_sys/ifile.h"
@@ -124,6 +127,344 @@ void SetGameIcons(std::vector<IconInfo>& gameIcons) {
             rowContentWidth = gameImageSize * uiScale + itemSpacing;
         }
     }
+}
+
+
+struct MajkaOverrideRow {
+    std::string match;
+    std::string target;
+    bool enabled = true;
+};
+
+enum class MajkaPage { Home, Games, Profiles, Network, Overrides, Settings };
+static MajkaPage majkaPage = MajkaPage::Home;
+static std::vector<MajkaOverrideRow> majkaOverrideRows;
+static bool majkaOverridesLoaded = false;
+static bool majkaOverridesPerGame = true;
+static std::string majkaTitleId = "CUSA03173";
+static int majkaSelectedOverride = -1;
+static int majkaSelectedUser = 1000;
+static std::string majkaNetworkMessage;
+
+static std::filesystem::path MajkaOverridesPath() {
+    const auto userDir = Common::FS::GetUserPath(Common::FS::PathType::UserDir);
+    if (majkaOverridesPerGame) {
+        return userDir / "host_overrides" / (majkaTitleId + ".json");
+    }
+    return userDir / "host_overrides.json";
+}
+
+static void MajkaLoadOverrides() {
+    majkaOverrideRows.clear();
+    const auto path = MajkaOverridesPath();
+    std::ifstream in(path);
+    if (in.good()) {
+        try {
+            nlohmann::json root;
+            in >> root;
+            if (root.is_object()) {
+                for (auto it = root.begin(); it != root.end(); ++it) {
+                    if (!it.value().is_string()) continue;
+                    std::string match = it.key();
+                    bool enabled = true;
+                    if (!match.empty() && match.front() == '_') {
+                        enabled = false;
+                        match.erase(match.begin());
+                    }
+                    majkaOverrideRows.push_back(
+                        {match, it.value().get<std::string>(), enabled});
+                }
+            }
+        } catch (const std::exception& e) {
+            LOG_ERROR(ImGui, "Majka: failed to read host overrides {}: {}", path.string(), e.what());
+        }
+    } else if (majkaOverridesPerGame && majkaTitleId == "CUSA03173") {
+        // Bloodborne defaults: all four THD routes are enabled from the first run.
+        majkaOverrideRows = {
+            {"https://ss4.scej-network.jp:20443", "https://thehuntersdream.com:20443", true},
+            {"ss4.scej-network.jp", "https://thehuntersdream.com:20443", true},
+            {"bb-playlog-test.s3.amazonaws.com", "https://thehuntersdream.com:20443", true},
+            {"bb-playlog-prod.s3.amazonaws.com", "https://thehuntersdream.com:20443", true},
+        };
+    }
+    majkaOverridesLoaded = true;
+}
+
+static bool MajkaValidEndpoint(const std::string& value, bool target) {
+    if (value.empty()) return false;
+    if (value == "*" && !target) return true;
+    std::string rest = value;
+    const auto sep = rest.find("://");
+    if (sep != std::string::npos) {
+        const auto scheme = rest.substr(0, sep);
+        if (scheme != "http" && scheme != "https") return false;
+        rest.erase(0, sep + 3);
+    }
+    if (rest.empty()) return false;
+    const auto colon = rest.rfind(':');
+    if (colon != std::string::npos) {
+        const auto portText = rest.substr(colon + 1);
+        if (portText.empty() || !std::all_of(portText.begin(), portText.end(),
+            [](unsigned char c) { return std::isdigit(c); })) return false;
+        try {
+            const auto port = std::stoul(portText);
+            if (port == 0 || port > 65535) return false;
+        } catch (...) { return false; }
+    }
+    return true;
+}
+
+static bool MajkaSaveOverrides() {
+    nlohmann::json root = nlohmann::json::object();
+    for (const auto& row : majkaOverrideRows) {
+        if (row.match.empty() && row.target.empty()) continue;
+        if (!MajkaValidEndpoint(row.match, false) || !MajkaValidEndpoint(row.target, true)) {
+            majkaNetworkMessage = "Invalid host rule. Check match and redirect target.";
+            return false;
+        }
+        const std::string key = row.enabled ? row.match : "_" + row.match;
+        if (root.contains(key)) {
+            majkaNetworkMessage = "Duplicate host rule: " + row.match;
+            return false;
+        }
+        root[key] = row.target;
+    }
+
+    const auto path = MajkaOverridesPath();
+    std::error_code ec;
+    std::filesystem::create_directories(path.parent_path(), ec);
+    if (majkaOverridesPerGame && root.empty()) {
+        std::filesystem::remove(path, ec);
+        majkaNetworkMessage = "Per-game list cleared. Global overrides will be used.";
+        return true;
+    }
+    const auto tempPath = path.string() + ".tmp";
+    {
+        std::ofstream out(tempPath, std::ios::binary | std::ios::trunc);
+        if (!out) {
+            majkaNetworkMessage = "Cannot write override file: " + path.string();
+            return false;
+        }
+        out << root.dump(4) << '\n';
+        if (!out.good()) {
+            majkaNetworkMessage = "Failed while writing override file.";
+            return false;
+        }
+    }
+    std::filesystem::rename(tempPath, path, ec);
+    if (ec) {
+        std::filesystem::remove(path, ec);
+        ec.clear();
+        std::filesystem::rename(tempPath, path, ec);
+    }
+    if (ec) {
+        majkaNetworkMessage = "Cannot replace override file: " + ec.message();
+        return false;
+    }
+    majkaNetworkMessage = "Host Override saved. Restart the emulator to reload rules.";
+    return true;
+}
+
+static void DrawMajkaNetworkPage() {
+    ImGui::Text("NETWORK / SHADNET");
+    ImGui::Separator();
+    bool connected = EmulatorSettings.IsConnectedToNetwork();
+    if (ImGui::Checkbox("Network Connected", &connected)) {
+        EmulatorSettings.SetConnectedToNetwork(connected);
+        EmulatorSettings.Save();
+    }
+    bool shadnet = EmulatorSettings.IsShadNetEnabledSetting();
+    if (ImGui::Checkbox("Enable shadNet", &shadnet)) {
+        EmulatorSettings.SetShadNetEnabled(shadnet);
+        EmulatorSettings.Save();
+    }
+    bool upnp = EmulatorSettings.IsUPnPEnabled();
+    if (ImGui::Checkbox("Enable UPnP", &upnp)) {
+        EmulatorSettings.SetUPnPEnabled(upnp);
+        EmulatorSettings.Save();
+    }
+    bool disableHttps = EmulatorSettings.IsForcedHttpsDisabled();
+    if (ImGui::Checkbox("Disable HTTPS (not recommended)", &disableHttps)) {
+        EmulatorSettings.SetForcedHttpsDisabled(disableHttps);
+        EmulatorSettings.Save();
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("Keep OFF for THD / secure server connections.");
+
+    static std::array<char, 256> server{};
+    static std::array<char, 256> webApi{};
+    static int p2pPort = 3658;
+    static bool fieldsLoaded = false;
+    if (!fieldsLoaded) {
+        const auto a = EmulatorSettings.GetShadNetServer();
+        const auto b = EmulatorSettings.GetShadNetWebApiServer();
+        std::snprintf(server.data(), server.size(), "%s", a.c_str());
+        std::snprintf(webApi.data(), webApi.size(), "%s", b.c_str());
+        p2pPort = EmulatorSettings.GetP2PPort();
+        fieldsLoaded = true;
+    }
+    ImGui::Separator();
+    ImGui::Text("shadNet Server");
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputText("##majka_shadnet_server", server.data(), server.size());
+    ImGui::Text("Web API Server");
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputText("##majka_webapi_server", webApi.data(), webApi.size());
+    ImGui::Text("P2P Port");
+    ImGui::SetNextItemWidth(180.0f * uiScale);
+    ImGui::InputInt("##majka_p2p_port", &p2pPort);
+    p2pPort = std::clamp(p2pPort, 0, 65535);
+    if (ImGui::Button("Save Network Settings")) {
+        EmulatorSettings.SetShadNetServer(server.data());
+        EmulatorSettings.SetShadNetWebApiServer(webApi.data());
+        EmulatorSettings.SetP2PPort(p2pPort);
+        EmulatorSettings.Save();
+        majkaNetworkMessage = "Network settings saved.";
+    }
+    if (!majkaNetworkMessage.empty()) {
+        ImGui::TextWrapped("%s", majkaNetworkMessage.c_str());
+    }
+    ImGui::Separator();
+    ImGui::TextWrapped("Credentials are managed under Profiles. The launcher does not request Discord credentials.");
+}
+
+static void DrawMajkaProfilesPage() {
+    ImGui::Text("PROFILES / SHADNET ACCOUNT");
+    ImGui::Separator();
+    auto& manager = UserManagement;
+    const auto& users = manager.GetAllUsers();
+    if (users.empty()) {
+        ImGui::TextDisabled("No local user profiles are available.");
+        return;
+    }
+    if (!manager.GetUserByID(majkaSelectedUser)) {
+        majkaSelectedUser = users.front().user_id;
+    }
+    ImGui::BeginChild("##majka_profile_list", ImVec2(260.0f * uiScale, 0), true);
+    for (const auto& user : users) {
+        const std::string label = user.user_name + "  [" + std::to_string(user.user_id) + "]";
+        if (ImGui::Selectable(label.c_str(), majkaSelectedUser == user.user_id)) {
+            majkaSelectedUser = user.user_id;
+        }
+    }
+    ImGui::EndChild();
+    ImGui::SameLine();
+    ImGui::BeginGroup();
+    User* user = manager.GetUserByID(majkaSelectedUser);
+    if (user) {
+        ImGui::Text("%s", user->user_name.c_str());
+        ImGui::TextDisabled("Local ID: %d | Player slot: %d", user->user_id, user->player_index);
+        ImGui::Text("shadNet NPID");
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputText("##majka_npid", &user->shadnet_npid);
+        ImGui::Text("shadNet Password");
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputText("##majka_password", &user->shadnet_password, ImGuiInputTextFlags_Password);
+        ImGui::Checkbox("Enable shadNet for this profile", &user->shadnet_enabled);
+        if (ImGui::Button("Save Profile")) {
+            manager.Save();
+            majkaNetworkMessage = "Profile credentials saved locally.";
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Set as Primary User")) {
+            manager.SetDefaultUser(static_cast<u32>(user->user_id));
+            majkaNetworkMessage = "Primary profile selected for controller slot 1.";
+        }
+        ImGui::TextDisabled("%s", user->logged_in ? "User service: logged in" : "User service: not logged in");
+    }
+    ImGui::EndGroup();
+}
+
+static void DrawMajkaOverridesPage() {
+    ImGui::Text("HOST OVERRIDE");
+    ImGui::Separator();
+    if (ImGui::RadioButton("Global", !majkaOverridesPerGame)) {
+        majkaOverridesPerGame = false;
+        MajkaLoadOverrides();
+    }
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Per-game", majkaOverridesPerGame)) {
+        majkaOverridesPerGame = true;
+        MajkaLoadOverrides();
+    }
+    if (majkaOverridesPerGame) {
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(150.0f * uiScale);
+        static std::array<char, 16> titleId{"CUSA03173"};
+        if (ImGui::InputText("Title ID", titleId.data(), titleId.size())) {
+            majkaTitleId = titleId.data();
+        }
+        if (ImGui::Button("Load")) {
+            MajkaLoadOverrides();
+        }
+    }
+    if (!majkaOverridesLoaded) MajkaLoadOverrides();
+
+    ImGui::TextDisabled("%s", MajkaOverridesPath().string().c_str());
+    if (ImGui::BeginTable("##majka_override_table", 3,
+        ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable |
+        ImGuiTableFlags_ScrollY, ImVec2(0, ImGui::GetContentRegionAvail().y - 105.0f * uiScale))) {
+        ImGui::TableSetupColumn("Enabled", ImGuiTableColumnFlags_WidthFixed, 75.0f * uiScale);
+        ImGui::TableSetupColumn("Match / Source Host", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+        ImGui::TableSetupColumn("Redirect To", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+        ImGui::TableHeadersRow();
+        for (int i = 0; i < static_cast<int>(majkaOverrideRows.size()); ++i) {
+            auto& row = majkaOverrideRows[i];
+            ImGui::PushID(i);
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::Checkbox("##enabled", &row.enabled);
+            ImGui::TableSetColumnIndex(1);
+            ImGui::SetNextItemWidth(-1);
+            ImGui::InputText("##match", &row.match);
+            ImGui::TableSetColumnIndex(2);
+            ImGui::SetNextItemWidth(-1);
+            ImGui::InputText("##target", &row.target);
+            if (ImGui::IsItemActivated()) majkaSelectedOverride = i;
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+    if (ImGui::Button("Add Rule")) {
+        majkaOverrideRows.push_back({"", "https://thehuntersdream.com:20443", true});
+        majkaSelectedOverride = static_cast<int>(majkaOverrideRows.size()) - 1;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Remove Selected") && majkaSelectedOverride >= 0 &&
+        majkaSelectedOverride < static_cast<int>(majkaOverrideRows.size())) {
+        majkaOverrideRows.erase(majkaOverrideRows.begin() + majkaSelectedOverride);
+        majkaSelectedOverride = -1;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Restore Bloodborne Defaults")) {
+        majkaTitleId = "CUSA03173";
+        majkaOverridesPerGame = true;
+        majkaOverrideRows = {
+            {"https://ss4.scej-network.jp:20443", "https://thehuntersdream.com:20443", true},
+            {"ss4.scej-network.jp", "https://thehuntersdream.com:20443", true},
+            {"bb-playlog-test.s3.amazonaws.com", "https://thehuntersdream.com:20443", true},
+            {"bb-playlog-prod.s3.amazonaws.com", "https://thehuntersdream.com:20443", true},
+        };
+    }
+    if (ImGui::Button("Save Host Overrides")) MajkaSaveOverrides();
+    ImGui::SameLine();
+    if (ImGui::Button("Reload")) MajkaLoadOverrides();
+    if (!majkaNetworkMessage.empty()) ImGui::TextWrapped("%s", majkaNetworkMessage.c_str());
+    ImGui::TextDisabled("Per-game rules replace the global list. Changes are read when the emulator starts; restart after saving.");
+}
+
+static void DrawMajkaHomePage() {
+    Overlay::TextCentered("MAJKA  //  FIGHT CLUB");
+    Overlay::TextCentered("Bloodborne • shadPS4");
+    ImGui::Separator();
+    ImGui::TextWrapped("A focused, lightweight launcher for Bloodborne and the Fight Club project.");
+    const bool networkReady = EmulatorSettings.IsConnectedToNetwork() &&
+                              EmulatorSettings.IsShadNetEnabledSetting();
+    ImGui::Text("Network: %s", networkReady ? "Enabled" : "Disabled");
+    ImGui::Text("Primary profile: %d", majkaSelectedUser);
+    ImGui::Separator();
+    ImGui::Text("Installed Games");
+    SetGameIcons(gameIcons);
 }
 
 } // namespace
@@ -345,14 +686,11 @@ void Launch(char* executableName, bool sameProcess) {
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
 
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.06f, 0.06f, 0.06f, 1.00f)); // black
-        ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.20f, 0.40f, 0.70f, 1.00f));   // blue
-        ImGui::PushStyleColor(ImGuiCol_HeaderHovered,
-                              ImVec4(0.25f, 0.50f, 0.85f, 1.00f)); // lighter blue
-        ImGui::PushStyleColor(ImGuiCol_SliderGrabActive,
-                              ImVec4(0.26f, 0.59f, 0.98f, 0.80f)); // another light blue
-        ImGui::PushStyleColor(ImGuiCol_SliderGrab,
-                              ImVec4(0.26f, 0.59f, 0.98f, 0.80f)); // another light blue
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.035f, 0.035f, 0.04f, 1.00f));
+        ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.34f, 0.07f, 0.10f, 1.00f));
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.48f, 0.10f, 0.14f, 1.00f));
+        ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ImVec4(0.62f, 0.13f, 0.18f, 0.90f));
+        ImGui::PushStyleColor(ImGuiCol_SliderGrab, ImVec4(0.50f, 0.10f, 0.15f, 0.90f));
 
         ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
         ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.0f * uiScale);
@@ -370,70 +708,83 @@ void Launch(char* executableName, bool sameProcess) {
         ImGuiWindowFlags window_flags =
             ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoScrollWithMouse;
 
-        ImGui::Begin("Game Window", &done, window_flags);
+        ImGui::Begin("MAJKA // FIGHT CLUB", &done, window_flags);
         ImGui::DrawPrettyBackground();
         ImGui::SetWindowFontScale(uiScale);
 
-        ImGuiChildFlags child_flags = ImGuiChildFlags_Borders | ImGuiChildFlags_NavFlattened;
-
-        ImGuiWindowFlags child_window_flags =
-            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
-
-        if (ImGui::IsWindowAppearing()) {
-            ImGui::SetNextWindowFocus();
-        }
-
-        ImGui::BeginChild("ContentRegion", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()),
-                          child_flags, child_window_flags);
-
-        Overlay::TextCentered("Select Game");
-        ImGui::Dummy(ImVec2(0.0f, 10.f * uiScale));
-
-        if (ImGui::IsWindowAppearing()) {
-            ImGui::SetKeyboardFocusHere();
-        }
-
-        SetGameIcons(gameIcons);
-        ImGui::EndChild();
+        ImGui::TextColored(ImVec4(0.78f, 0.20f, 0.24f, 1.0f), "MAJKA");
+        ImGui::SameLine();
+        ImGui::TextDisabled("// FIGHT CLUB");
+        ImGui::SameLine();
+        ImGui::SetCursorPosX(ImGui::GetWindowContentRegionMax().x - 210.0f * uiScale);
+        ImGui::TextDisabled("%s", (EmulatorSettings.IsConnectedToNetwork() &&
+                                   EmulatorSettings.IsShadNetEnabledSetting()) ?
+                                   "NETWORK ENABLED" : "NETWORK DISABLED");
         ImGui::Separator();
 
-        ImGui::SetNextItemWidth(300.0f * uiScale);
-
-        if (ImGui::IsWindowAppearing()) {
-            sliderScale = uiScale;
-        }
-        ImGui::SliderFloat("UI Scale", &sliderScale, 0.25f, 3.0f);
-
-        // Only update when user is not interacting with slider
-        if (ImGui::IsItemDeactivatedAfterEdit()) {
-            uiScale = sliderScale;
-        }
-
-        ImGui::SameLine();
-
-        // Align buttons right
-        float buttonsWidth = ImGui::CalcTextSize("Settings").x + ImGui::CalcTextSize("Exit").x +
-                             ImGui::GetStyle().FramePadding.x * 4.0f +
-                             ImGui::GetStyle().ItemSpacing.x;
-        ImGui::SetCursorPosX(ImGui::GetWindowContentRegionMax().x - buttonsWidth);
-
-        if (ImGui::Button("Settings")) {
-            EmulatorSettings.SetBigPictureScale(static_cast<int>(uiScale * 1000));
-            EmulatorSettings.Save();
-            settingsWindow.Prepare();
-            showSettings = true;
-        }
+        const float navWidth = 190.0f * uiScale;
+        ImGui::BeginChild("##majka_navigation", ImVec2(navWidth, -ImGui::GetFrameHeightWithSpacing()), true);
+        const auto navButton = [&](const char* label, MajkaPage page) {
+            if (ImGui::Selectable(label, majkaPage == page, 0, ImVec2(0, 42.0f * uiScale))) {
+                majkaPage = page;
+                if (page == MajkaPage::Overrides) MajkaLoadOverrides();
+            }
+        };
+        navButton("⌂  Home", MajkaPage::Home);
+        navButton("▣  Games", MajkaPage::Games);
+        navButton("♙  Profiles", MajkaPage::Profiles);
+        navButton("◎  Network", MajkaPage::Network);
+        navButton("⇄  Host Override", MajkaPage::Overrides);
+        navButton("⚙  Settings", MajkaPage::Settings);
+        ImGui::Separator();
+        if (ImGui::Button("Exit", ImVec2(-1, 0))) ImGui::OpenPopup("Confirm Exit");
+        ImGui::EndChild();
 
         ImGui::SameLine();
-
-        if (ImGui::Button("Exit")) {
-            ImGui::OpenPopup("Confirm Exit");
+        ImGui::BeginChild("##majka_content", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()), true);
+        switch (majkaPage) {
+        case MajkaPage::Home:
+            DrawMajkaHomePage();
+            break;
+        case MajkaPage::Games:
+            ImGui::Text("GAME LIBRARY");
+            ImGui::Separator();
+            SetGameIcons(gameIcons);
+            break;
+        case MajkaPage::Profiles:
+            DrawMajkaProfilesPage();
+            break;
+        case MajkaPage::Network:
+            DrawMajkaNetworkPage();
+            break;
+        case MajkaPage::Overrides:
+            DrawMajkaOverridesPage();
+            break;
+        case MajkaPage::Settings:
+            ImGui::Text("EMULATOR SETTINGS");
+            ImGui::Separator();
+            if (ImGui::Button("Open detailed settings")) {
+                EmulatorSettings.SetBigPictureScale(static_cast<int>(uiScale * 1000));
+                EmulatorSettings.Save();
+                settingsWindow.Prepare();
+                showSettings = true;
+            }
+            break;
         }
+        ImGui::EndChild();
+
+        ImGui::Separator();
+        ImGui::SetNextItemWidth(230.0f * uiScale);
+        if (ImGui::IsWindowAppearing()) sliderScale = uiScale;
+        ImGui::SliderFloat("UI Scale", &sliderScale, 0.75f, 1.5f);
+        if (ImGui::IsItemDeactivatedAfterEdit()) uiScale = sliderScale;
+        ImGui::SameLine();
+        ImGui::TextDisabled("MAJKA  •  lightweight interface  •  Bloodborne ready");
 
         ImVec2 center = ImGui::GetMainViewport()->GetCenter();
         ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
         if (ImGui::BeginPopupModal("Confirm Exit", NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::Text("This will exit shadPS4!\nAre you sure?");
+            ImGui::Text("This will exit Majka / shadPS4!\nAre you sure?");
             ImGui::Separator();
 
             if (ImGui::Button("OK", ImVec2(120 * uiScale, 0))) {
