@@ -270,7 +270,8 @@ static void MajkaStartNetworkTest() {
             std::string result =
                 fmt::format("shadNet TCP ServerInfo {}:{}: {}.", host, port, probe.detail) +
                 fmt::format("\nshadNet WebAPI {}: {}.", webApiEndpoint, webApi.detail) +
-                fmt::format("\nshadNet Matching/STUN UDP 31314: {}.", udp.detail) +
+                fmt::format("\nshadNet Matching/STUN UDP 31314: {} — {}.",
+                            udp.reachable ? "OK" : "FAILED", udp.detail) +
                 fmt::format("\nshadNet account login: {}.", login.detail);
             if (probe.result != ShadNet::ProbeResult::Ok)
                 result += "\nAccount login skipped because the TCP ServerInfo handshake failed.";
@@ -304,11 +305,12 @@ static void MajkaStartThdTest() {
             return fmt::format("{}: {} — {}", name, passed ? "OK" : "FAILED", detail);
         };
         std::string result =
-            line("Game API HTTPS 20443", probe.game_api.reachable, probe.game_api.detail) + "\n" +
-            line("Session API HTTPS 18671", probe.session_api.reachable, probe.session_api.detail) +
-            "\n" + line("STUN UDP 3478", probe.stun_reachable, probe.stun_detail) + "\n" +
-            line("THD account identity HTTPS 443 /auth/whoami", probe.authentication.reachable,
+            line("THD account web HTTPS 443 (reachability only)", probe.authentication.reachable,
                  probe.authentication.detail) +
+            "\n" + line("Game API HTTPS 20443", probe.game_api.reachable, probe.game_api.detail) +
+            "\n" + line("Session API HTTPS 18671", probe.session_api.reachable,
+                         probe.session_api.detail) +
+            "\n" + line("STUN UDP 3478", probe.stun_reachable, probe.stun_detail) +
             "\n" + line("THD session token HTTPS 18671 /np/events/poll",
                         probe.session_authentication.reachable, probe.session_authentication.detail);
         {
@@ -633,10 +635,10 @@ static void DrawMajkaNetworkPage() {
     ImGui::TextWrapped(
         "shadNet checks TCP ServerInfo, WebAPI HTTP reachability and, when profile NPID/password "
         "are present, performs a real account login and confirms the bearer-token response. THD "
-        "checks THD account web HTTPS 443, Bloodborne ss.info HTTPS 20443, session HTTPS 18671, "
-        "STUN UDP 3478, account identity and token ownership through /auth/whoami on HTTPS 443, "
-        "and the actual game-session token through /np/events/poll on HTTPS 18671. The session "
-        "service check is the required gameplay authentication test.");
+        "checks THD account web HTTPS 443 (reachability only), Bloodborne ss.info HTTPS 20443, "
+        "session HTTPS 18671, STUN UDP 3478 and the selected profile token through the game's "
+        "authenticated /np/events/poll request on HTTPS 18671. The session service check is the "
+        "required gameplay authentication test.");
 }
 
 static bool MajkaHasNonWhitespace(const std::string& value) {
