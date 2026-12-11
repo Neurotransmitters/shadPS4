@@ -37,6 +37,17 @@ struct HttpProbeInfo {
 HttpProbeInfo ProbeWebApi(const std::string& url, u32 timeout_ms = SHAD_PROBE_TIMEOUT_MS);
 HttpProbeInfo ProbeLocalUdpPort(u16 port);
 
+struct ShadNetLoginProbeInfo {
+    bool attempted = false;
+    bool authenticated = false;
+    ShadNetState state = ShadNetState::Ok;
+    std::string detail;
+};
+
+ShadNetLoginProbeInfo ProbeShadNetLogin(const std::string& host, u16 port,
+                                        const std::string& npid, const std::string& password,
+                                        u32 timeout_ms = 20000);
+
 struct ThdProbeInfo {
     HttpProbeInfo game_api;
     HttpProbeInfo session_api;
