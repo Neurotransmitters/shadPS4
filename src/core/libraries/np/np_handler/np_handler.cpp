@@ -141,32 +141,37 @@ void NpHandler::Initialize() {
         return;
     }
 
-    // Majka stores THD credentials separately from shadNet. Select the active logged-in
-    // profile before the backend's first use; THD and shadNet are mutually exclusive per profile.
+    // THD replaces the NP/sceNet HLE modules, so it must use the same primary profile
+    // selected before HLE registration in InitHLELibs().
     const auto logged_in_users = UserManagement.GetLoggedInUsers();
-    for (const User* user : logged_in_users) {
-        if (!user || !user->thd_enabled)
-            continue;
-        if (!BbThd::Configure(user->thd_online_id, user->thd_token,
-                              EmulatorSettings.GetP2PPort())) {
+    const User* primary_user = UserManagement.GetUserByPlayerIndex(1);
+    if (primary_user && primary_user->thd_enabled) {
+        if (logged_in_users[0] != primary_user) {
             LOG_WARNING(NpHandler,
-                        "THD is enabled for user_id={} ('{}') but its Online ID or token is empty; "
-                        "online features remain disabled",
-                        user->user_id, user->user_name);
+                        "THD is enabled for primary profile '{}' but that profile is not logged in",
+                        primary_user->user_name);
             return;
         }
-        if (user->shadnet_enabled) {
+        if (!BbThd::Enabled()) {
+            LOG_WARNING(NpHandler,
+                        "THD is enabled for primary profile '{}' but was not configured before "
+                        "HLE registration; restart the emulator after saving the profile",
+                        primary_user->user_name);
+            return;
+        }
+        if (primary_user->shadnet_enabled) {
             LOG_WARNING(
                 NpHandler,
-                "user_id={} ('{}') has both THD and shadNet enabled; using THD for this run",
-                user->user_id, user->user_name);
+                "primary user_id={} ('{}') has both THD and shadNet enabled; using THD for this run",
+                primary_user->user_id, primary_user->user_name);
         }
-        LOG_INFO(NpHandler, "Using The Hunter's Dream account from user profile '{}'",
-                 user->user_name);
+        LOG_INFO(NpHandler, "Using The Hunter's Dream account from primary profile '{}'",
+                 primary_user->user_name);
         BbThd::Initialize();
         return;
     }
 
+    // Environment-selected THD mode is supported for standalone/portable launches too.
     if (BbThd::Enabled()) {
         BbThd::Initialize();
         return;
