@@ -515,12 +515,12 @@ std::string DecodeBase64(std::string_view input) {
     return output;
 }
 
-HttpProbeInfo ProbeThdGameApi(u32 timeout_ms) {
+HttpProbeInfo ProbeThdGameApi(const std::string& url, u32 timeout_ms) {
     ProbePlatformInit();
     HttpProbeInfo info;
     try {
-        httplib::Client client("https://thehuntersdream.com:20443");
-        BbThd::WindowsTrust::Apply(client, "https://thehuntersdream.com:20443");
+        httplib::Client client(url);
+        BbThd::WindowsTrust::Apply(client, url);
         client.set_connection_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_read_timeout(std::chrono::milliseconds(timeout_ms));
         client.set_write_timeout(std::chrono::milliseconds(timeout_ms));
@@ -715,7 +715,9 @@ ThdProbeInfo ProbeTheHuntersDream(const std::string& token, const std::string& e
                                   u32 timeout_ms) {
     ProbePlatformInit();
     ThdProbeInfo info;
-    info.game_api = ProbeThdGameApi(timeout_ms);
+    info.game_api = ProbeThdGameApi("https://thehuntersdream.com", timeout_ms);
+    info.game_api_20443 =
+        ProbeThdGameApi("https://thehuntersdream.com:20443", timeout_ms);
     info.authentication = ProbeThdHttps("https://thehuntersdream.com", "/", timeout_ms);
     info.session_api = ProbeThdHttps("https://thehuntersdream.com:18671", "/", timeout_ms);
     info.stun_reachable = ProbeThdStun(info.stun_detail, timeout_ms);
@@ -736,7 +738,7 @@ ThdProbeInfo ProbeTheHuntersDream(const std::string& token, const std::string& e
         client.set_keep_alive(false);
         client.set_follow_location(false);
 
-        std::string client_version = "bbport";
+        std::string client_version = "BloodBorneButPc";
         if (const char* configured = std::getenv("BB_CLIENT_VERSION");
             configured && configured[0] != '\\0') {
             client_version = configured;
